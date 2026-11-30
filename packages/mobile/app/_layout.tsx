@@ -22,6 +22,7 @@ import { SpecialDaysProvider } from "../lib/special-days-context";
 import { RoutinesProvider } from "../lib/routines-context";
 import { FocusProvider } from "../lib/focus-context";
 import { GoalsProvider } from "../lib/goals-context";
+import { PlansProvider } from "../lib/plans-context";
 import { SshHistoryProvider } from "../lib/ssh-history-context";
 import { SshHostsProvider } from "../lib/ssh-hosts-context";
 import { QuickAddProvider } from "../lib/quick-add-context";
@@ -92,6 +93,7 @@ export default function RootLayout() {
               <RoutinesProvider>
               <FocusProvider>
               <GoalsProvider>
+              <PlansProvider>
               <SshHostsProvider>
               <SshHistoryProvider>
               <QuickAddProvider>
@@ -124,6 +126,7 @@ export default function RootLayout() {
               </QuickAddProvider>
               </SshHistoryProvider>
               </SshHostsProvider>
+              </PlansProvider>
               </GoalsProvider>
               </FocusProvider>
               </RoutinesProvider>

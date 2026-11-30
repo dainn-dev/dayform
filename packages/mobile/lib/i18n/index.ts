@@ -1,5 +1,6 @@
 import { vi as archive } from "./archive";
 import { vi as assistant } from "./assistant";
+import { vi as plans } from "./plans";
 import { vi as realm } from "./realm";
 import { vi as backup } from "./backup";
 import { vi as calendar } from "./calendar";
@@ -47,6 +48,7 @@ import { vi as widget } from "./widget";
 export const extraTranslations: Record<string, string> = {
   ...archive,
   ...assistant,
+  ...plans,
   ...realm,
   ...backup,
   ...calendar,

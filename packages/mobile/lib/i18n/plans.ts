@@ -1,0 +1,16 @@
+export const vi: Record<string, string> = {
+  "Build a plan": "Lên lộ trình", "AI STUDY PLAN": "LỘ TRÌNH AI", "Review your plan": "Xem lại lộ trình", "Close plan": "Đóng lộ trình",
+  "Enter a goal name.": "Nhập tên mục tiêu.", "Choose at least one study day.": "Chọn ít nhất một ngày học.",
+  "What do you want to achieve?": "Bạn muốn đạt được điều gì?", "IELTS 7.0, learn DevOps...": "IELTS 7.0, học DevOps...",
+  "Your current level (optional)": "Trình độ hiện tại (tùy chọn)", "IELTS 5.5, basic Linux...": "IELTS 5.5, Linux cơ bản...",
+  "Plan length": "Thời gian lộ trình", "weeks": "tuần", "Minutes per study day": "Số phút mỗi ngày học", "Study days": "Các ngày học",
+  "Sun": "CN", "Mon": "T2", "Tue": "T3", "Wed": "T4", "Thu": "T5", "Fri": "T6", "Sat": "T7", "min": "phút", "Category": "Nhóm",
+  "Only the goal details you enter here are sent to your configured AI provider. Your existing tasks are not shared.": "Chỉ thông tin mục tiêu bạn nhập ở đây được gửi đến nhà cung cấp AI đã cấu hình. Công việc hiện có không được chia sẻ.",
+  "Create plan with AI": "Tạo lộ trình bằng AI", "Planning milestones": "Đang lập các giai đoạn", "Planning daily tasks": "Đang lập công việc từng ngày",
+  "The AI is preparing a schedule. Your existing tasks are not sent to it.": "AI đang chuẩn bị lịch học. Công việc hiện có không được gửi đi.",
+  "The AI could not make a valid plan. Try fewer weeks or a clearer goal.": "AI chưa tạo được lộ trình hợp lệ. Thử ít tuần hơn hoặc mô tả mục tiêu rõ hơn.",
+  "Could not create the plan.": "Không thể tạo lộ trình.", "min per study day": "phút mỗi ngày học", "Expected": "Kết quả mong đợi", "Study day": "Buổi học",
+  "Adding to calendar...": "Đang thêm vào lịch...", "Add to calendar": "Thêm vào lịch", "Try again": "Thử lại",
+  "There is not enough free time to schedule every plan task. Adjust your calendar and try again.": "Không đủ thời gian trống để xếp tất cả công việc. Hãy điều chỉnh lịch rồi thử lại.",
+  "The tasks were added, but the plan details could not be saved. Undo the task addition and retry.": "Đã thêm công việc nhưng chưa lưu được lộ trình. Hãy hoàn tác rồi thử lại.",
+};
