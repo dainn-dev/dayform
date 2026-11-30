@@ -4,12 +4,14 @@ import type { Category } from "./planner";
 export const MAX_PLANS = 20;
 const ID_PATTERN = /^p_[a-z0-9]{8}$/;
 const MILESTONE_PATTERN = /^m_[a-z0-9]{8}$/;
+const PHASE_PATTERN = /^f_[a-z0-9]{8}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export type PlanMilestone = { id: string; title: string; outcome: string; startDate: string; endDate: string };
+export type PlanPhase = { id: string; title: string; outcome: string; startDate: string; endDate: string };
+export type PlanMilestone = { id: string; phaseId?: string; title: string; outcome: string; startDate: string; endDate: string };
 export type Plan = {
-  id: string; title: string; level?: string; startDate: string; endDate: string; minutesPerDay: number;
-  weekdays: number[]; category: Category; createdAt: string; milestones: PlanMilestone[];
+  id: string; title: string; level?: string; summary?: string; startDate: string; endDate: string; minutesPerDay: number;
+  weekdays: number[]; category: Category; createdAt: string; phases?: PlanPhase[]; milestones: PlanMilestone[];
 };
 export type PlansState = { items: Plan[] };
 export const DEFAULT_PLANS_STATE: PlansState = { items: [] };
@@ -17,14 +19,18 @@ export type PlanFailure = "limit" | "unknown";
 export type PlanResult = { ok: true; state: PlansState; id?: string } | { ok: false; reason: PlanFailure };
 
 const planSchema = z.object({
-  id: z.string().regex(ID_PATTERN), title: z.string().min(1).max(120), level: z.string().max(120).optional(),
+  id: z.string().regex(ID_PATTERN), title: z.string().min(1).max(120), level: z.string().max(120).optional(), summary: z.string().max(500).optional(),
   startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
   minutesPerDay: z.number().int().min(15).max(480), weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
   category: z.string().min(1).max(40), createdAt: z.string().min(1).max(40),
-  milestones: z.array(z.object({
-    id: z.string().regex(MILESTONE_PATTERN), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
+  phases: z.array(z.object({
+    id: z.string().regex(PHASE_PATTERN), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
     startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
-  })).min(1).max(8),
+  })).max(6).optional(),
+  milestones: z.array(z.object({
+    id: z.string().regex(MILESTONE_PATTERN), phaseId: z.string().regex(PHASE_PATTERN).optional(), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
+    startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
+  })).min(1).max(24),
 });
 
 export function parsePlansText(text: string): { state: PlansState; valid: boolean; lossy: boolean } {
