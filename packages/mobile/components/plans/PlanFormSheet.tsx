@@ -84,12 +84,23 @@ export function PlanFormSheet({ visible, onClose }: Props) {
     const createdTasks = planTasks({ planId: id, category, startDate: today, weekdays, preferredStart: settings.defaults.startFixed, nowIso: new Date().toISOString(), milestones, existing: tasks });
     const expectedTasks = draft.milestones.reduce((sum, milestone) => sum + milestone.days.reduce((sub, day) => sub + day.tasks.length, 0), 0);
     if (createdTasks.length !== expectedTasks) { setError(t("There is not enough free time to schedule every plan task. Adjust your calendar and try again.")); setSaving(false); return; }
+    const milestoneDates = draft.milestones.map((_, index) => createdTasks.filter(task => task.id.startsWith(`plan-${id}-${index}:`)).map(task => task.date!).sort());
+    const phaseId = (index: number) => `f_${String(index).padStart(8, "0")}`;
+    const phases = draft.phases.map((phase, phaseIndex) => {
+      const dates = draft.milestones.flatMap((milestone, index) => (milestone.phase === phase.title ? milestoneDates[index] : [])).sort();
+      return { id: phaseId(phaseIndex), title: phase.title, outcome: phase.outcome, startDate: dates[0] ?? today, endDate: dates[dates.length - 1] ?? today };
+    });
     const plan = {
-      id, title: title.trim(), ...(level.trim() ? { level: level.trim() } : {}), startDate: today,
+      id, title: title.trim(), ...(level.trim() ? { level: level.trim() } : {}), ...(draft.summary ? { summary: draft.summary } : {}), startDate: today,
       endDate: createdTasks.map(task => task.date!).sort().at(-1) ?? today, minutesPerDay, weekdays, category, createdAt: new Date().toISOString(),
+      phases,
       milestones: draft.milestones.map((milestone, index) => {
-        const dates = createdTasks.filter(task => task.id.startsWith(`plan-${id}-${index}:`)).map(task => task.date!).sort();
-        return { id: `m_${String(index).padStart(8, "0")}`, title: milestone.title, outcome: milestone.outcome, startDate: dates[0], endDate: dates[dates.length - 1] };
+        const dates = milestoneDates[index];
+        const phaseIndex = draft.phases.findIndex(phase => phase.title === milestone.phase);
+        return {
+          id: `m_${String(index).padStart(8, "0")}`, ...(phaseIndex >= 0 ? { phaseId: phaseId(phaseIndex) } : {}),
+          title: milestone.title, outcome: milestone.outcome, startDate: dates[0], endDate: dates[dates.length - 1],
+        };
       }),
     };
     const wrote = await mutate(current => {
@@ -135,7 +146,9 @@ export function PlanFormSheet({ visible, onClose }: Props) {
         {stage === "loading" && <View><Text accessibilityLiveRegion="polite" style={s.hint}>{t(progress || "Planning milestones")}</Text><Text style={s.privacy}>{t("The AI is preparing a schedule. Your existing tasks are not sent to it.")}</Text></View>}
         {stage === "preview" && draft && <>
           <Text style={s.privacy}>{title} · {weeks} {t("weeks")} · {minutesPerDay} {t("min per study day")}</Text>
+          {draft.summary !== "" && <Text style={s.hint}>{draft.summary}</Text>}
           {draft.milestones.map((milestone, index) => <View key={`${index}-${milestone.title}`} style={s.milestone}>
+            {(index === 0 || draft.milestones[index - 1].phase !== milestone.phase) && <Text style={s.dayTitle}>{milestone.phase}</Text>}
             <Pressable onPress={() => setExpanded(expanded === index ? null : index)} accessibilityRole="button" style={s.milestoneHeader}>
               <View style={s.milestoneTitle}><Text style={s.title}>{index + 1}. {milestone.title}</Text><Text style={s.outcome}>{t("Expected")}: {milestone.outcome}</Text></View><Text style={s.hint}>{expanded === index ? "−" : "+"}</Text>
             </Pressable>
