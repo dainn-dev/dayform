@@ -60,6 +60,8 @@ export const SETTINGS_PAGES: Record<PageSlug, SettingsPageEntry> = {
   calendar: single(CalendarSection),
   // The Expenses row opens the /expenses screen (lib/settings-menu.ts `rowHref`), so this page body is never shown.
   expenses: { parts: [] },
+  // The Study plans row opens the /plans screen (lib/settings-menu.ts `rowHref`), so this page body is never shown.
+  plans: { parts: [] },
   categories: {
     parts: [
       { title: "Categories", Component: CategoriesSection },

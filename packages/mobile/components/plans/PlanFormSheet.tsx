@@ -8,7 +8,7 @@ import { readApiKey } from "../../lib/ai-key-expo";
 import { useLanguage } from "../../lib/language";
 import { addDays, dateKey } from "../../lib/planner";
 import { generatePlan, type GeneratedPlan, type PlanProgress, type PlanRequest } from "../../lib/plan-generate";
-import { planTasks } from "../../lib/plan-schedule";
+import { planTasks, studyDate } from "../../lib/plan-schedule";
 import { usePlans } from "../../lib/plans-context";
 import { useSettings } from "../../lib/settings-context";
 import { useTasks } from "../../lib/tasks-context";
@@ -35,6 +35,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
   const [minutesPerDay, setMinutesPerDay] = useState(60);
   const [weekdays, setWeekdays] = useState([1, 2, 3, 4, 5]);
   const [category, setCategory] = useState("Focus");
+  const [weekly, setWeekly] = useState(true);
   const [stage, setStage] = useState<Stage>("form");
   const [progress, setProgress] = useState<PlanProgress | null>(null);
   const [draft, setDraft] = useState<GeneratedPlan | null>(null);
@@ -62,11 +63,12 @@ export function PlanFormSheet({ visible, onClose }: Props) {
       const result = await generatePlan(request, { baseUrl: ai.baseUrl, model: ai.model, apiKey }, async (_config, messages, onText, signal) => {
         const response = await streamCompletion({ baseUrl: ai.baseUrl, model: ai.model, apiKey }, messages, onText, signal, false);
         return { content: response.content };
-      }, controller.signal, setProgress);
+      }, controller.signal, setProgress, { outlineOnly: weekly });
       if (controller.signal.aborted) return;
       if (!result.ok) {
         const reason = result.reason === "provider" ? t("Could not reach the AI provider.") : t("The AI could not make a valid plan. Try fewer weeks or a clearer goal.");
-        throw new Error(result.stage ? `${reason} ${t("Stopped at: {step}").replace("{step}", t(result.stage))}` : reason);
+        const where = result.stage ? ` ${t("Stopped at: {step}").replace("{step}", t(result.stage))}` : "";
+        throw new Error(`${reason}${where}${result.detail ? ` (${result.detail})` : ""}`);
       }
       setDraft(result.plan); setExpanded(0); setStage("preview");
     } catch (cause) {
@@ -77,11 +79,42 @@ export function PlanFormSheet({ visible, onClose }: Props) {
     }
   };
 
+  /** A week-by-week plan stores only its outline; the tasks of each week are made when the week comes (plans screen). */
+  const applyWeekly = async (plan: GeneratedPlan) => {
+    const start = addDays(dateKey(new Date()), 1);
+    let offset = 0;
+    const dated = plan.milestones.map(milestone => {
+      const length = Math.max(1, milestone.length ?? 1);
+      const from = studyDate(start, weekdays, offset + 1) ?? start; const to = studyDate(start, weekdays, offset + length) ?? from;
+      offset += length;
+      return { from, to };
+    });
+    const phaseId = (index: number) => `f_${String(index).padStart(8, "0")}`;
+    const phases = plan.phases.map((phase, index) => {
+      const mine = plan.milestones.flatMap((milestone, i) => (milestone.phase === phase.title ? [dated[i]] : []));
+      return { id: phaseId(index), title: phase.title, outcome: phase.outcome, startDate: mine[0]?.from ?? start, endDate: mine[mine.length - 1]?.to ?? start };
+    });
+    const saved = await plans.add({
+      id: planId, title: title.trim(), ...(level.trim() ? { level: level.trim() } : {}), ...(plan.summary ? { summary: plan.summary } : {}), startDate: start,
+      endDate: dated[dated.length - 1]?.to ?? start, minutesPerDay, weekdays, category, createdAt: new Date().toISOString(), phases, weekly: true, auto: true, weeks: [],
+      milestones: plan.milestones.map((milestone, index) => {
+        const phaseIndex = plan.phases.findIndex(phase => phase.title === milestone.phase);
+        return { id: `m_${String(index).padStart(8, "0")}`, ...(phaseIndex >= 0 ? { phaseId: phaseId(phaseIndex) } : {}), title: milestone.title, outcome: milestone.outcome, startDate: dated[index].from, endDate: dated[index].to };
+      }),
+    });
+    if (!saved.ok) { setError(t(saved.reason === "limit" ? "You have reached the maximum number of plans." : "Your change could not be saved. Please try again.")); return false; }
+    return true;
+  };
+
   const applyPlan = async () => {
     if (!draft || saveLock.current || writesBlocked || !plans.ready || plans.locked) return;
     saveLock.current = true;
     setSaving(true); setError("");
     try {
+    if (weekly) {
+      if (await applyWeekly(draft)) { setStage("form"); setDraft(null); setError(""); onClose(); }
+      return;
+    }
     const id = planId;
     const today = addDays(dateKey(new Date()), 1);
     const milestones = draft.milestones.map((milestone, index) => ({ id: `m_${String(index).padStart(8, "0")}`, days: milestone.days }));
@@ -139,6 +172,8 @@ export function PlanFormSheet({ visible, onClose }: Props) {
           <TextInput value={title} onChangeText={setTitle} placeholder={t("IELTS 7.0, learn DevOps...")} placeholderTextColor={colors.placeholder} style={s.input} maxLength={120} />
           <Text style={s.label}>{t("Your current level (optional)")}</Text>
           <TextInput value={level} onChangeText={setLevel} placeholder={t("IELTS 5.5, basic Linux...")} placeholderTextColor={colors.placeholder} style={s.input} maxLength={120} />
+          <Text style={s.label}>{t("How tasks are made")}</Text><View style={s.row}><Chip label={t("Week by week")} selected={weekly} onPress={() => setWeekly(true)} /><Chip label={t("All at once")} selected={!weekly} onPress={() => setWeekly(false)} /></View>
+          <Text style={s.privacy}>{t(weekly ? "Only the outline is made now. Each week's tasks are made when the week comes, from how the week before went." : "Every task of the whole plan is made now.")}</Text>
           <Text style={s.label}>{t("Plan length")}</Text><View style={s.row}>{[4, 8, 12, 24].map(value => <Chip key={value} label={`${value} ${t("weeks")}`} selected={weeks === value} onPress={() => setWeeks(value)} />)}</View>
           <Text style={s.label}>{t("Minutes per study day")}</Text><View style={s.row}>{[30, 60, 90, 120].map(value => <Chip key={value} label={`${value} ${t("min")}`} selected={minutesPerDay === value} onPress={() => setMinutesPerDay(value)} />)}</View>
           <Text style={s.label}>{t("Study days")}</Text><View style={s.row}>{WEEKDAYS.map((day, index) => <Chip key={day} label={t(day)} selected={weekdays.includes(index)} onPress={() => toggleWeekday(index)} />)}</View>
@@ -156,10 +191,11 @@ export function PlanFormSheet({ visible, onClose }: Props) {
             <Pressable onPress={() => setExpanded(expanded === index ? null : index)} accessibilityRole="button" style={s.milestoneHeader}>
               <View style={s.milestoneTitle}><Text style={s.title}>{index + 1}. {milestone.title}</Text><Text style={s.outcome}>{t("Expected")}: {milestone.outcome}</Text></View><Text style={s.hint}>{expanded === index ? "−" : "+"}</Text>
             </Pressable>
+            {expanded === index && milestone.days.length === 0 && <Text style={s.hint}>{milestone.length ?? 0} {t("study days")}</Text>}
             {expanded === index && milestone.days.map(day => <View key={day.day} style={s.day}><Text style={s.dayTitle}>{t("Study day")} {day.day}</Text>{day.tasks.map((task, taskIndex) => <View key={`${day.day}-${taskIndex}`} style={s.task}><Text style={s.title}>{task.title}</Text><Text style={s.outcome}>{task.minutes} {t("min")} · {task.expected}</Text>{task.steps?.map((step, stepIndex) => <Text key={stepIndex} style={s.step}>• {step}</Text>)}</View>)}</View>)}
           </View>)}
           {error !== "" && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
-          <Button label={saving ? t("Adding to calendar...") : t("Add to calendar")} onPress={() => void applyPlan()} disabled={saving || plans.locked || !plans.ready || writesBlocked} block style={s.primary} />
+          <Button label={saving ? t("Adding to calendar...") : t(weekly ? "Save plan" : "Add to calendar")} onPress={() => void applyPlan()} disabled={saving || plans.locked || !plans.ready || writesBlocked} block style={s.primary} />
           <Button label={t("Try again")} onPress={() => { setStage("form"); void createDraft(); }} disabled={saving} block style={s.secondary} />
         </>}
       </ScrollView>

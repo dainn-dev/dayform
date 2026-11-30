@@ -10,6 +10,7 @@ import { useLanguage } from "../../lib/language";
 import type { DateRange, Stats } from "../../lib/stats";
 import { Surface } from "../ui/Surface";
 import { PlanFormSheet } from "../plans/PlanFormSheet";
+import { router } from "expo-router";
 import { Button } from "../ui/Button";
 
 const BAR_HEIGHT = 8;
@@ -47,6 +48,7 @@ export function GoalsCard({ stats, range }: Props) {
       </View>)}
     {locked && <Text style={s.error}>{t("Goals could not be loaded, so they cannot be changed now. Try reopening the app.")}</Text>}
     <Button label={t("Build a plan")} onPress={() => setPlanning(true)} style={s.row} />
+    <Button label={t("My study plans")} variant="secondary" onPress={() => router.push("/plans")} style={s.row} />
     {planning && <PlanFormSheet visible onClose={() => setPlanning(false)} />}
     {editing && <GoalSheet onClose={() => setEditing(false)} />}
   </Surface>;
