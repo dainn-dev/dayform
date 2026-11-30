@@ -744,9 +744,6 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
           <Pressable onPress={() => { touched(); dispatch({ type: "cancelled" }); openQuickAdd(); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t("Add a task")}</Text>
           </Pressable>
-          <Pressable onPress={() => { touched(); dispatch({ type: "cancelled" }); setPlanOpen(true); }} accessibilityRole="button" style={s.question}>
-            <Text style={s.questionText}>{t("Build a plan")}</Text>
-          </Pressable>
           {periodOn && <Pressable onPress={() => { void askPeriod(t(PERIOD_QUESTION), false); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t(PERIOD_QUESTION)}</Text>
           </Pressable>}
