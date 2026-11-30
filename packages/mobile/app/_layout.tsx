@@ -7,6 +7,7 @@ import { NamePrompt } from "../components/onboarding/NamePrompt";
 import { NotificationActions } from "../components/NotificationActions";
 import { RemindersBridge } from "../components/RemindersBridge";
 import { SeriesExtender } from "../components/SeriesExtender";
+import { PlanWeekAuto } from "../components/plans/PlanWeekAuto";
 import { SnapshotScheduler } from "../components/SnapshotScheduler";
 import { UndoBar } from "../components/UndoBar";
 import { FocusOverlay } from "../components/focus/FocusOverlay";
@@ -113,6 +114,7 @@ export default function RootLayout() {
                     <RemindersBridge />
                     <NotificationActions />
                     <SeriesExtender />
+                    <PlanWeekAuto />
                     <XpSettler />
                     <SnapshotScheduler />
                     <WidgetBridge />

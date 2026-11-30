@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useCategories } from "../../lib/categories-context";
 import { useCycle } from "../../lib/cycle-context";
 import { useLanguage } from "../../lib/language";
+import { usePlans } from "../../lib/plans-context";
 import { useOta } from "../../lib/ota-context";
 import { rankLabel } from "../../lib/rank-label";
 import { useSettings } from "../../lib/settings-context";
@@ -24,6 +25,7 @@ export function useMenuInputs(): MenuInputs {
   const categories = useCategories();
   const specialDays = useSpecialDays();
   const sshHosts = useSshHosts();
+  const plans = usePlans();
   const apk = useUpdates();
   const ota = useOta();
   const { state, ready } = useCycle();
@@ -41,6 +43,7 @@ export function useMenuInputs(): MenuInputs {
     categoryName: categories.label,
     specialDayCount: specialDays.items.length,
     sshHostCount: sshHosts.items.length,
+    planCount: plans.items.length,
     version: apk.currentVersion,
     updateLine,
     cultivationLine,
@@ -49,6 +52,6 @@ export function useMenuInputs(): MenuInputs {
     duration,
     time,
     t,
-  }), [settings, preference, language, categories.visible.length, categories.label, specialDays.items.length, sshHosts.items.length, apk.currentVersion, updateLine, cultivationLine,
+  }), [settings, preference, language, categories.visible.length, categories.label, specialDays.items.length, sshHosts.items.length, plans.items.length, apk.currentVersion, updateLine, cultivationLine,
     ready, cycleEnabled, lockEnabled, timeFormat, duration, time, t]);
 }

@@ -15,11 +15,12 @@ export type ProviderConfig = {
 };
 
 export class AiError extends Error {
-  constructor(message: string, readonly status: number | null) {
+  constructor(message: string, readonly status: number | null, readonly retryAfterMs: number | null = null) {
     super(message);
   }
 }
 
+/** Silence allowed from the provider (before the answer and between its chunks), not a limit on the whole answer. */
 const TIMEOUT_MS = 60_000;
 
 export async function streamCompletion(
@@ -30,7 +31,8 @@ export async function streamCompletion(
   withTools = true,
 ): Promise<Completion> {
   const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+  let timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+  const rearm = () => { clearTimeout(timer); timer = setTimeout(() => timeout.abort(), TIMEOUT_MS); };
   const abort = () => timeout.abort();
   signal?.addEventListener("abort", abort);
   try {
@@ -52,7 +54,8 @@ export async function streamCompletion(
       } catch {
         // Not JSON: keep the status line.
       }
-      throw new AiError(message, response.status);
+      const wait = Number(response.headers.get("retry-after"));
+      throw new AiError(message, response.status, Number.isFinite(wait) && wait > 0 ? Math.min(wait, 60) * 1000 : null);
     }
     const type = response.headers.get("content-type") ?? "";
     if (!type.includes("text/event-stream") || !response.body) {
@@ -72,6 +75,7 @@ export async function streamCompletion(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      rearm();
       buffer += decoder.decode(value);
       const { lines, rest } = takeLines(buffer);
       buffer = rest;

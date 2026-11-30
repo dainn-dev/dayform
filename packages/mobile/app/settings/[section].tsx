@@ -14,5 +14,6 @@ export default function SettingsScreen() {
   if (row === null) return <Redirect href="/(tabs)/personal" />;
   // Expenses is a root screen opened from the Personal row, not a SettingsPage body.
   if (row.slug === "expenses") return <Redirect href="/expenses" />;
+  if (row.slug === "plans") return <Redirect href="/plans" />;
   return <SettingsPage row={row} />;
 }

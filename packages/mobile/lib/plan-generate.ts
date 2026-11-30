@@ -17,13 +17,25 @@ export const MAX_CHUNK_DAYS = 7;
 export const MAX_PLAN_TASKS = 300;
 export const MAX_MILESTONES_PER_PHASE = 4;
 /** Answers asked for per call: the first one and up to two corrections or re-sends. */
-export const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 4;
+/** Waits before re-sending a request the provider refused or dropped (rate limit, overload, timeout): 3 s, 9 s, 20 s. */
+const BACKOFF_MS = [3000, 9000, 20000];
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
+  const timer = setTimeout(resolve, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+});
+/** A 4xx other than 408 / 429 (bad key, unknown model, too long a request) will not get better by asking again. */
+const hopeless = (error: unknown) => { const status = providerError(error)?.status; return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429; };
+/** An error of the AI client (it has a `status`; kept structural so this module stays free of React Native imports). */
+function providerError(error: unknown): { message: string; status: number | null; retryAfterMs: number | null } | null {
+  return error instanceof Error && "status" in error ? error as Error & { status: number | null; retryAfterMs: number | null } : null;
+}
 
 export type PlanRequest = { title: string; level?: string; days: number; minutesPerDay: number; language: "en" | "vi" };
-export type GeneratedMilestone = Omit<PlanMilestoneDraft, "days"> & { phase: string; days: PlanDayDraft[] };
+export type GeneratedMilestone = Omit<PlanMilestoneDraft, "days"> & { phase: string; days: PlanDayDraft[]; /** Study days of the milestone when its tasks are not written yet (a week-by-week plan). */ length?: number };
 export type GeneratedPlan = { summary: string; phases: PlanPhaseDraft[]; milestones: GeneratedMilestone[] };
 /** On failure, `stage` is the progress message (English dictionary key) of the step that failed. */
-export type GenerateResult = { ok: true; plan: GeneratedPlan } | { ok: false; reason: "invalid" | "provider" | "cancelled"; stage?: string };
+export type GenerateResult = { ok: true; plan: GeneratedPlan } | { ok: false; reason: "invalid" | "provider" | "cancelled"; stage?: string; detail?: string };
 export type PlanGenerator = (config: ProviderConfig, messages: ChatMessage[], onText: (delta: string) => void, signal?: AbortSignal) => Promise<{ content: string }>;
 
 /** What the plan looks like so far, reported after every provider call so the screen can show it growing. */
@@ -124,11 +136,12 @@ function daysInRange<T extends { day: number }>(items: readonly T[], from: numbe
   return inside.length === to - from + 1 && inside.every((item, index) => item.day === from + index) ? inside : null;
 }
 
-type Failure = { ok: false; reason: "invalid" | "provider" | "cancelled"; stage?: string };
+type Failure = { ok: false; reason: "invalid" | "provider" | "cancelled"; stage?: string; detail?: string };
 type Step<T> = { ok: true; value: T } | Failure;
 
 export async function generatePlan(
   request: PlanRequest, config: ProviderConfig, generate: PlanGenerator, signal?: AbortSignal, onProgress?: (progress: PlanProgress) => void,
+  options: { outlineOnly?: boolean } = {},
 ): Promise<GenerateResult> {
   const state: PlanProgress = { message: "Planning phases", calls: 0, totalCalls: null, summary: "", phases: [], milestones: [], latestTasks: [] };
   const report = (patch: Partial<PlanProgress> = {}) => {
@@ -144,6 +157,7 @@ export async function generatePlan(
   async function ask<T>(prompt: string, read: (text: string) => T | null): Promise<Step<T>> {
     let messages: ChatMessage[] = [{ role: "user", content: prompt }];
     let reason: "invalid" | "provider" = "invalid";
+    let detail: string | undefined;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
       if (signal?.aborted) return { ok: false, reason: "cancelled" };
       let content: string;
@@ -152,6 +166,10 @@ export async function generatePlan(
       } catch (error) {
         if (signal?.aborted || (error instanceof Error && error.message === "Stopped.")) return { ok: false, reason: "cancelled" };
         reason = "provider";
+        const known = providerError(error);
+        if (known) detail = known.status ? `${known.status}: ${known.message}` : known.message;
+        if (hopeless(error)) break;
+        if (known && attempt < MAX_ATTEMPTS - 1) await sleep(known.retryAfterMs ?? BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)], signal);
         continue;
       }
       if (signal?.aborted) return { ok: false, reason: "cancelled" };
@@ -160,7 +178,7 @@ export async function generatePlan(
       reason = "invalid";
       messages = [{ role: "user", content: prompt }, { role: "assistant", content }, { role: "user", content: RETRY_NOTE }];
     }
-    return { ok: false, reason, stage: state.message };
+    return { ok: false, reason, stage: state.message, ...(reason === "provider" && detail ? { detail } : {}) };
   }
 
   async function milestonesOf(phase: PlanPhaseDraft): Promise<Step<PlanMilestoneDraft[]>> {
@@ -226,8 +244,13 @@ export async function generatePlan(
       if (outline.length > MAX_TOTAL_MILESTONES) return { ok: false, reason: "invalid", stage: "Planning milestones" };
     }
     // Each chunk of days costs two calls (task outline, then details).
-    state.totalCalls = state.calls + outline.reduce((sum, { milestone }) => sum + 2 * chunksOf(milestone.days).length, 0);
+    state.totalCalls = state.calls + (options.outlineOnly ? 0 : outline.reduce((sum, { milestone }) => sum + 2 * chunksOf(milestone.days).length, 0));
 
+    if (options.outlineOnly) {
+      // A week-by-week plan stops here: the tasks of each week are asked for when that week comes.
+      report({ message: "Plan ready", latestTasks: [] });
+      return { ok: true, plan: { summary: phases.value.summary, phases: phases.value.phases, milestones: outline.map(({ phase, milestone }) => { const { days: _length, ...rest } = milestone; return { ...rest, phase, days: [], length: _length }; }) } };
+    }
     const milestones: GeneratedMilestone[] = [];
     for (const [index, { phase, milestone }] of outline.entries()) {
       const days = await daysOf(milestone, index);

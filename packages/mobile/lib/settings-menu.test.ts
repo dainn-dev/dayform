@@ -25,6 +25,7 @@ function inputs(patch: DeepPartial<Settings> = {}, extra: Partial<MenuInputs> = 
     categoryName: id => id,
     specialDayCount: 0,
     sshHostCount: 0,
+  planCount: 0,
     version: "1.2.1",
     updateLine: null,
     cycle: { ready: true, enabled: false, lockEnabled: false },
@@ -57,7 +58,7 @@ describe("registry", () => {
   test("lists the pages of the design in order", () => {
     expect(MENU_GROUPS.map(group => group.rows.map(row => row.id))).toEqual([
       ["appearance", "assistant", "ssh", "cultivation"],
-      ["new-tasks", "calendar", "categories", "expenses"],
+      ["new-tasks", "calendar", "categories", "plans", "expenses"],
       ["notifications", "widget"],
       ["cycle", "cycle-tracking"],
       ["backup"],
@@ -124,6 +125,7 @@ describe("rowHref", () => {
     expect(rowHref("calendar", inputs())).toBe("/settings/calendar");
     expect(rowHref("about", inputs())).toBe("/settings/about");
     expect(rowHref("expenses", inputs())).toBe("/expenses");
+    expect(rowHref("plans", inputs())).toBe("/plans");
   });
 
   test("the cycle row opens the tracker only when it is on and loaded", () => {
@@ -170,6 +172,9 @@ describe("summaries", () => {
     expect(say("ssh", {}, { sshHostCount: 0 })).toBe("No servers");
     expect(say("ssh", {}, { sshHostCount: 1 })).toBe("1 server");
     expect(say("ssh", {}, { sshHostCount: 3 })).toBe("3 servers");
+    expect(say("plans", {}, { planCount: 0 })).toBe("No plans yet");
+    expect(say("plans", {}, { planCount: 1 })).toBe("1 plan");
+    expect(say("plans", {}, { planCount: 4 })).toBe("4 plans");
     expect(say("categories", {}, { categoryCount: 1, specialDayCount: 1 })).toBe("1 category · 1 special day");
     expect(say("categories", {}, { categoryCount: 0, specialDayCount: 12 })).toBe("0 categories · 12 special days");
   });

@@ -14,7 +14,7 @@ type Translate = (text: string) => string;
 
 export type MenuGroupId = "personalise" | "tasks" | "reminders" | "health" | "data" | "app";
 export type PageSlug =
-  | "appearance" | "assistant" | "ssh" | "cultivation" | "new-tasks" | "calendar" | "categories" | "expenses" | "notifications" | "widget"
+  | "appearance" | "assistant" | "ssh" | "cultivation" | "new-tasks" | "calendar" | "categories" | "plans" | "expenses" | "notifications" | "widget"
   | "cycle" | "backup" | "updates" | "about";
 export type MenuRowId = PageSlug | "cycle-tracking";
 /** A color slot of `Colors.<scheme>.category`: the chip is drawn with its `bg` and `accent`. */
@@ -48,6 +48,8 @@ export type MenuInputs = {
   specialDayCount: number;
   /** How many SSH servers the user configured (never their names or addresses). */
   sshHostCount: number;
+  /** How many study plans exist (never their titles). */
+  planCount: number;
   version: string;
   /** The merged, already translated update status, or null when there is nothing to say. */
   updateLine: string | null;
@@ -72,6 +74,7 @@ export const MENU_ROWS: readonly MenuRow[] = [
   { id: "new-tasks", slug: "new-tasks", group: "tasks", title: "New tasks", icon: "add-circle-outline", tint: "Focus" },
   { id: "calendar", slug: "calendar", group: "tasks", title: "Calendar & time", icon: "calendar-outline", tint: "sky" },
   { id: "categories", slug: "categories", group: "tasks", title: "Categories", icon: "pricetags-outline", tint: "magenta" },
+  { id: "plans", slug: "plans", group: "tasks", title: "Study plans", icon: "map-outline", tint: "sky" },
   { id: "expenses", slug: "expenses", group: "tasks", title: "Expenses", icon: "wallet-outline", tint: "mint" },
   { id: "notifications", slug: "notifications", group: "reminders", title: "Notifications", icon: "notifications-outline", tint: "coral" },
   { id: "widget", slug: "widget", group: "reminders", title: "Widget", icon: "apps-outline", tint: "Work" },
@@ -125,7 +128,7 @@ export function menuGroups(inputs: MenuInputs): readonly MenuGroup[] {
   return MENU_GROUPS.map(group => ({ ...group, rows: group.rows.filter(row => isVisible(row, inputs)) }));
 }
 
-export type MenuHref = "/cycle" | "/expenses" | `/settings/${PageSlug}`;
+export type MenuHref = "/cycle" | "/expenses" | "/plans" | `/settings/${PageSlug}`;
 
 /**
  * The Cycle row opens the private tracker itself (its lock gate lives there) once tracking is on; until then it opens the
@@ -134,6 +137,7 @@ export type MenuHref = "/cycle" | "/expenses" | `/settings/${PageSlug}`;
 export function rowHref(id: MenuRowId, inputs: MenuInputs): MenuHref {
   const row = MENU_ROWS.find(candidate => candidate.id === id)!;
   if (id === "expenses") return "/expenses";
+  if (id === "plans") return "/plans";
   if (id === "cycle" && inputs.cycle.ready && inputs.cycle.enabled) return "/cycle";
   return `/settings/${row.slug}`;
 }
@@ -193,6 +197,7 @@ const SUMMARIES: Record<MenuRowId, (inputs: MenuInputs) => string> = {
   calendar: calendarSummary,
   // The page holds the categories, the special days and the habit hints.
   categories: ({ categoryCount, specialDayCount, t }) => join([categorySummary(categoryCount, t), specialDaySummary(specialDayCount, t)]),
+  plans: ({ planCount, t }) => planCount === 0 ? t("No plans yet") : planCount === 1 ? t("1 plan") : fillPlaceholders(t("{count} plans"), { count: String(planCount) }),
   expenses: ({ settings, t }) => join([t("Local record of what you spend"), settings.expenses.currency]),
   notifications: notificationsSummary,
   widget: ({ settings, t }) => join([t(settings.widget.showTitles ? "Titles shown" : "Titles hidden"), petSummary(settings.pet.kind, settings.pet.walks, t)]),

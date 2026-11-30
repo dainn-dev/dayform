@@ -6,7 +6,7 @@ export type PlanScheduleInput = {
   milestones: { id: string; days: PlanDayDraft[] }[]; existing: readonly Task[];
 };
 
-function studyDate(start: string, weekdays: number[], studyDay: number): string | null {
+export function studyDate(start: string, weekdays: number[], studyDay: number): string | null {
   const wanted = new Set(weekdays);
   let seen = 0;
   for (let offset = 0; offset < 400; offset += 1) {
@@ -18,7 +18,7 @@ function studyDate(start: string, weekdays: number[], studyDay: number): string 
   return null;
 }
 
-function freeStart(date: string, duration: number, preferred: string, existing: readonly Task[]): string | null {
+export function freeStart(date: string, duration: number, preferred: string, existing: readonly Task[]): string | null {
   for (let start = Math.ceil(minutes(preferred) / 15) * 15; start + duration <= 1440; start += 15) {
     const time = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
     const candidate = { id: "candidate", date, start: time, duration } as Task;

@@ -9,13 +9,16 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export type PlanPhase = { id: string; title: string; outcome: string; startDate: string; endDate: string };
 export type PlanMilestone = { id: string; phaseId?: string; title: string; outcome: string; startDate: string; endDate: string };
+export type PlanWeek = { start: string; createdAt: string; tasks: number; prevDone?: number; prevTotal?: number; note?: string };
+export const MAX_PLAN_WEEKS = 60;
 export type Plan = {
   id: string; title: string; level?: string; summary?: string; startDate: string; endDate: string; minutesPerDay: number;
   weekdays: number[]; category: Category; createdAt: string; phases?: PlanPhase[]; milestones: PlanMilestone[];
+  weekly?: boolean; auto?: boolean; weeks?: PlanWeek[];
 };
 export type PlansState = { items: Plan[] };
 export const DEFAULT_PLANS_STATE: PlansState = { items: [] };
-export type PlanFailure = "limit" | "unknown";
+export type PlanFailure = "limit" | "unknown" | "invalid";
 export type PlanResult = { ok: true; state: PlansState; id?: string } | { ok: false; reason: PlanFailure };
 
 const planSchema = z.object({
@@ -31,6 +34,8 @@ const planSchema = z.object({
     id: z.string().regex(MILESTONE_PATTERN), phaseId: z.string().regex(PHASE_PATTERN).optional(), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
     startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
   })).min(1).max(24),
+  weekly: z.boolean().optional(), auto: z.boolean().optional(),
+  weeks: z.array(z.object({ start: z.string().regex(DATE_PATTERN), createdAt: z.string().min(1).max(40), tasks: z.number().int().min(0).max(500), prevDone: z.number().int().min(0).max(500).optional(), prevTotal: z.number().int().min(0).max(500).optional(), note: z.string().max(600).optional() })).max(MAX_PLAN_WEEKS).optional(),
 });
 
 export function parsePlansText(text: string): { state: PlansState; valid: boolean; lossy: boolean } {
@@ -59,4 +64,19 @@ export function addPlan(state: PlansState, plan: Plan): PlanResult {
 export function removePlan(state: PlansState, id: string): PlanResult {
   if (!state.items.some(plan => plan.id === id)) return { ok: false, reason: "unknown" };
   return { ok: true, state: { items: state.items.filter(plan => plan.id !== id) } };
+}
+
+export function recordWeek(state: PlansState, planId: string, week: PlanWeek): PlanResult {
+  const plan = state.items.find(item => item.id === planId);
+  if (!plan) return { ok: false, reason: "unknown" };
+  const weeks = plan.weeks ?? [];
+  if (weeks.some(item => item.start === week.start)) return { ok: true, state, id: planId };
+  if (weeks.length >= MAX_PLAN_WEEKS) return { ok: false, reason: "limit" };
+  return { ok: true, state: { items: state.items.map(item => item.id === planId ? { ...item, weeks: [...weeks, week].sort((a, b) => a.start.localeCompare(b.start)) } : item) }, id: planId };
+}
+export function setPlanAuto(state: PlansState, planId: string, auto: boolean): PlanResult {
+  const plan = state.items.find(item => item.id === planId);
+  if (!plan) return { ok: false, reason: "unknown" };
+  if (!plan.weekly) return { ok: false, reason: "invalid" };
+  return { ok: true, state: { items: state.items.map(item => item.id === planId ? { ...item, auto } : item) }, id: planId };
 }
