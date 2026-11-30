@@ -13,6 +13,6 @@ export const vi: Record<string, string> = {
   "Expenses could not be loaded, so they cannot be changed now. Try reopening the app.": "Không thể tải khoản chi nên chưa thể thay đổi. Hãy mở lại ứng dụng.",
   "How much was it?": "Bao nhiêu tiền?", "Record": "Ghi lại", "Cancel": "Hủy", "Added": "Đã thêm", "A future date": "Ngày trong tương lai",
   "This amount is in another currency. Change the currency first.": "Số tiền này thuộc loại tiền khác. Hãy đổi loại tiền trước.", "That amount is too large.": "Số tiền này quá lớn.",
-  "Food": "Ăn uống", "Transport": "Đi lại", "Home": "Nhà cửa", "Shopping": "Mua sắm", "Health": "Sức khỏe", "Fun": "Giải trí", "Other": "Khác",
+  "Expense category: Food": "Ăn uống", "Expense category: Transport": "Đi lại", "Expense category: Home": "Nhà cửa", "Expense category: Shopping": "Mua sắm", "Expense category: Health": "Sức khỏe", "Expense category: Fun": "Giải trí", "Expense category: Other": "Khác",
   "Record this expense?": "Ghi khoản chi này?", "Shall I record it?": "Mình ghi lại nhé?",
 };

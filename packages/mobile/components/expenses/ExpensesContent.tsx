@@ -18,7 +18,14 @@ import { dateKey } from "../../lib/planner";
 import { useSettings } from "../../lib/settings-context";
 import { fillPlaceholders } from "../../lib/text-template";
 
-const CATEGORY_LABELS: Record<string, string> = { food: "Food", transport: "Transport", home: "Home", shopping: "Shopping", health: "Health", fun: "Fun", other: "Other" };
+const PREFIX = "Expense category: ";
+/** The built-in category's words: Vietnamese from the dictionary, the plain English name otherwise. */
+const builtinLabel = (id: string, t: (text: string) => string): string => {
+  const key = CATEGORY_LABELS[id] ?? `${PREFIX}Other`;
+  const text = t(key);
+  return text === key ? key.slice(PREFIX.length) : text;
+};
+const CATEGORY_LABELS: Record<string, string> = { food: "Expense category: Food", transport: "Expense category: Transport", home: "Expense category: Home", shopping: "Expense category: Shopping", health: "Expense category: Health", fun: "Expense category: Fun", other: "Expense category: Other" };
 
 export function ExpensesContent() {
   const { t, locale } = useLanguage();
@@ -35,7 +42,7 @@ export function ExpensesContent() {
   const [quickError, setQuickError] = useState("");
   const state: ExpensesState = useMemo(() => ({ items: [...expenses.items], categories: [...expenses.categories] }), [expenses.items, expenses.categories]);
   const view = useMemo(() => monthView(state, month), [state, month]);
-  const categoryLabel = (id: string) => state.categories.find(item => item.id === id)?.name ?? t(CATEGORY_LABELS[id] ?? "Other");
+  const categoryLabel = (id: string) => state.categories.find(item => item.id === id)?.name ?? builtinLabel(id, t);
   const monthTitle = new Date(`${month.slice(0, 7)}-01T12:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" });
 
   const parseQuick = () => {
@@ -108,7 +115,7 @@ function ExpenseEditor({ expense, state, currency, onClose }: EditorProps) {
   const [form, setForm] = useState<ExpenseForm>({ amount: expense ? amountForField(expense.amount, currency) : "", date: expense?.date ?? dateKey(new Date()), category: expense?.category ?? "other", note: expense?.note ?? "" });
   const [error, setError] = useState("");
   const categories = [...BUILTIN_EXPENSE_CATEGORIES, ...state.categories.map(item => item.id)];
-  const label = (id: string) => state.categories.find(item => item.id === id)?.name ?? t(CATEGORY_LABELS[id] ?? "Other");
+  const label = (id: string) => state.categories.find(item => item.id === id)?.name ?? builtinLabel(id, t);
   const save = async () => {
     const problem = validateExpenseForm(form, currency);
     if (problem) { setError(t(problem === "amount" ? "Enter an amount greater than zero." : problem === "date" ? "Use a valid date: YYYY-MM-DD." : "The note is too long.")); return; }
