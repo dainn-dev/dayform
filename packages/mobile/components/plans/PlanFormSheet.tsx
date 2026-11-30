@@ -7,7 +7,7 @@ import { streamCompletion } from "../../lib/ai-client";
 import { readApiKey } from "../../lib/ai-key-expo";
 import { useLanguage } from "../../lib/language";
 import { addDays, dateKey } from "../../lib/planner";
-import { generatePlan, type GeneratedPlan, type PlanRequest } from "../../lib/plan-generate";
+import { generatePlan, type GeneratedPlan, type PlanProgress, type PlanRequest } from "../../lib/plan-generate";
 import { planTasks } from "../../lib/plan-schedule";
 import { usePlans } from "../../lib/plans-context";
 import { useSettings } from "../../lib/settings-context";
@@ -15,6 +15,7 @@ import { useTasks } from "../../lib/tasks-context";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
 import { IconButton } from "../ui/IconButton";
+import { PlanProgressView } from "./PlanProgressView";
 
 type Props = { visible: boolean; onClose: () => void };
 type Stage = "form" | "loading" | "preview";
@@ -35,7 +36,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
   const [weekdays, setWeekdays] = useState([1, 2, 3, 4, 5]);
   const [category, setCategory] = useState("Focus");
   const [stage, setStage] = useState<Stage>("form");
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState<PlanProgress | null>(null);
   const [draft, setDraft] = useState<GeneratedPlan | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,7 +51,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
     const cleanTitle = title.trim();
     if (!cleanTitle) { setError(t("Enter a goal name.")); return; }
     if (!weekdays.length) { setError(t("Choose at least one study day.")); return; }
-    setError(""); setStage("loading");
+    setError(""); setProgress(null); setStage("loading");
     const controller = new AbortController();
     requestController.current = controller;
     try {
@@ -63,7 +64,10 @@ export function PlanFormSheet({ visible, onClose }: Props) {
         return { content: response.content };
       }, controller.signal, setProgress);
       if (controller.signal.aborted) return;
-      if (!result.ok) throw new Error(result.reason === "provider" ? t("Could not reach the AI provider.") : t("The AI could not make a valid plan. Try fewer weeks or a clearer goal."));
+      if (!result.ok) {
+        const reason = result.reason === "provider" ? t("Could not reach the AI provider.") : t("The AI could not make a valid plan. Try fewer weeks or a clearer goal.");
+        throw new Error(result.stage ? `${reason} ${t("Stopped at: {step}").replace("{step}", t(result.stage))}` : reason);
+      }
       setDraft(result.plan); setExpanded(0); setStage("preview");
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -143,7 +147,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
           {error !== "" && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
           <Button label={t("Create plan with AI")} onPress={() => void createDraft()} block style={s.primary} />
         </>}
-        {stage === "loading" && <View><Text accessibilityLiveRegion="polite" style={s.hint}>{t(progress || "Planning milestones")}</Text><Text style={s.privacy}>{t("The AI is preparing a schedule. Your existing tasks are not sent to it.")}</Text></View>}
+        {stage === "loading" && <PlanProgressView progress={progress} />}
         {stage === "preview" && draft && <>
           <Text style={s.privacy}>{title} · {weeks} {t("weeks")} · {minutesPerDay} {t("min per study day")}</Text>
           {draft.summary !== "" && <Text style={s.hint}>{draft.summary}</Text>}

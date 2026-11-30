@@ -14,4 +14,8 @@ export const vi: Record<string, string> = {
   "Adding to calendar...": "Đang thêm vào lịch...", "Add to calendar": "Thêm vào lịch", "Try again": "Thử lại",
   "There is not enough free time to schedule every plan task. Adjust your calendar and try again.": "Không đủ thời gian trống để xếp tất cả công việc. Hãy điều chỉnh lịch rồi thử lại.",
   "The tasks were added, but the plan details could not be saved. Undo the task addition and retry.": "Đã thêm công việc nhưng chưa lưu được lộ trình. Hãy hoàn tác rồi thử lại.",
+  "Plan ready": "Lộ trình đã xong", "Step {done} of {total}": "Bước {done}/{total}", "Step {done}": "Bước {done}",
+  "{count} tasks ready": "đã có {count} việc", "{count} study days": "{count} buổi học",
+  "day {done} of {total}": "đã xong {done}/{total} buổi", "Just planned": "Vừa lập xong",
+  "Stopped at: {step}": "Dừng ở bước: {step}.",
 };
