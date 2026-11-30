@@ -11,7 +11,6 @@ import { SnapshotScheduler } from "../components/SnapshotScheduler";
 import { UndoBar } from "../components/UndoBar";
 import { FocusOverlay } from "../components/focus/FocusOverlay";
 import { QuickAddHost } from "../components/quickadd/QuickAddHost";
-import { WidgetActions } from "../components/WidgetActions";
 import { AssistantOverlay } from "../components/assistant/AssistantOverlay";
 import { OtaAutoCheck } from "../components/OtaAutoCheck";
 import { UpdatePrompt } from "../components/update/UpdatePrompt";
@@ -23,6 +22,7 @@ import { RoutinesProvider } from "../lib/routines-context";
 import { FocusProvider } from "../lib/focus-context";
 import { GoalsProvider } from "../lib/goals-context";
 import { PlansProvider } from "../lib/plans-context";
+import { ExpensesProvider } from "../lib/expenses-context";
 import { SshHistoryProvider } from "../lib/ssh-history-context";
 import { SshHostsProvider } from "../lib/ssh-hosts-context";
 import { QuickAddProvider } from "../lib/quick-add-context";
@@ -94,6 +94,7 @@ export default function RootLayout() {
               <FocusProvider>
               <GoalsProvider>
               <PlansProvider>
+              <ExpensesProvider>
               <SshHostsProvider>
               <SshHistoryProvider>
               <QuickAddProvider>
@@ -115,7 +116,6 @@ export default function RootLayout() {
                     <XpSettler />
                     <SnapshotScheduler />
                     <WidgetBridge />
-                    <WidgetActions />
                     <UpdatePrompt />
                     <OtaAutoCheck />
                   </OtaProvider>
@@ -126,6 +126,7 @@ export default function RootLayout() {
               </QuickAddProvider>
               </SshHistoryProvider>
               </SshHostsProvider>
+              </ExpensesProvider>
               </PlansProvider>
               </GoalsProvider>
               </FocusProvider>

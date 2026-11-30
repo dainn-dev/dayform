@@ -26,13 +26,13 @@ function foldChar(ch: string): string {
   return folded;
 }
 
-type Normalized = { text: string; starts: number[]; ends: number[] };
+export type NormalizedText = { text: string; starts: number[]; ends: number[] };
 
 /**
  * Normalises `text` one code point at a time so every normalised unit knows the original span it came from
  * (`starts[k]`/`ends[k]` for unit k). Combining marks vanish but extend the span of the letter before them.
  */
-function normalizeWithMap(text: string): Normalized {
+export function normalizeWithMap(text: string): NormalizedText {
   const units: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];

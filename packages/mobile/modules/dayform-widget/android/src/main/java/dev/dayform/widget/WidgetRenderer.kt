@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
@@ -17,21 +18,12 @@ import java.util.Locale
 
 /** Builds the RemoteViews for one widget instance from the stored snapshot and the device's current date. */
 internal object WidgetRenderer {
-  /** The views of one timeline row. */
-  private data class RowIds(val row: Int, val bar: Int, val time: Int, val title: Int, val duration: Int)
-
-  private val ROWS = listOf(
-    RowIds(R.id.dayform_widget_row_0, R.id.dayform_widget_bar_0, R.id.dayform_widget_time_0, R.id.dayform_widget_title_0, R.id.dayform_widget_duration_0),
-    RowIds(R.id.dayform_widget_row_1, R.id.dayform_widget_bar_1, R.id.dayform_widget_time_1, R.id.dayform_widget_title_1, R.id.dayform_widget_duration_1),
-    RowIds(R.id.dayform_widget_row_2, R.id.dayform_widget_bar_2, R.id.dayform_widget_time_2, R.id.dayform_widget_title_2, R.id.dayform_widget_duration_2),
-    RowIds(R.id.dayform_widget_row_3, R.id.dayform_widget_bar_3, R.id.dayform_widget_time_3, R.id.dayform_widget_title_3, R.id.dayform_widget_duration_3),
-    RowIds(R.id.dayform_widget_row_4, R.id.dayform_widget_bar_4, R.id.dayform_widget_time_4, R.id.dayform_widget_title_4, R.id.dayform_widget_duration_4),
-  )
-
-  /** Card padding + title line + progress bar; a row (or the "+N more" line) is about [LINE_DP] tall. */
+  /** Card padding + title line + progress bar; a row is about [LINE_DP] tall. */
   private const val HEADER_DP = 60
   private const val LINE_DP = 30
   private const val DEFAULT_CAPACITY = 4
+  /** The most rows the pet's room calculation counts: the list scrolls, so more rows never take more of the card. */
+  private const val MAX_CAPACITY = 6
 
   /** Measured on the card: the title and progress bar above the rows, one row, and the padding under the last one. */
   private const val PET_HEADER_DP = 47
@@ -58,9 +50,6 @@ internal object WidgetRenderer {
   private val launcherLabelDp = if (isVivo) 29 else 0
   private const val MINUTES_PER_HOUR = 60
 
-  /** What the rows and the "+N more" line show for one day. */
-  private data class RowPlan(val shown: Int, val hidden: Int, val showMore: Boolean)
-
   /** Where a task stands today: finished, the one to do now or next, or still ahead / overdue. */
   private enum class RowState { DONE, NEXT, UPCOMING }
 
@@ -80,11 +69,56 @@ internal object WidgetRenderer {
     bindCard(context, views, card, tints)
     val hasMarks = day?.marks?.isNotEmpty() == true
     val capacity = lineCapacity(options, hasMarks)
-    bindRows(context, views, snapshot, day, capacity, nowMs, accent, tints, card)
+    bindList(context, views, snapshot, day, tints)
     bindPet(context, views, snapshot, day, capacity, options, hasMarks)
     bindBackground(context, views, options)
     bindClick(context, views)
     return views
+  }
+
+  /** The scrolling rows of today, one RemoteViews per task, built for [WidgetListService] from the stored snapshot. */
+  fun renderItems(context: Context, tints: Boolean): List<RemoteViews> {
+    val snapshot = WidgetSnapshotParser.parse(WidgetStore.load(context))
+    val nowMs = System.currentTimeMillis()
+    val items = snapshot?.days?.get(WidgetClock.todayKey(nowMs))?.items.orEmpty()
+    val accent = snapshot?.accent
+    val card = cardColors(context, accent, tints)
+    val nextIndex = nextIndex(items, nowMs)
+    return items.mapIndexed { index, item ->
+      val state = when {
+        item.done -> RowState.DONE
+        index == nextIndex -> RowState.NEXT
+        else -> RowState.UPCOMING
+      }
+      RemoteViews(context.packageName, R.layout.dayform_widget_item).also {
+        bindRow(context, it, item, state, accent, tints, card)
+        // A tap on a row only opens the app, like a tap anywhere else on the card (merged into the list's template).
+        it.setOnClickFillInIntent(R.id.dayform_widget_item, Intent())
+      }
+    }
+  }
+
+  /** Points the list at [WidgetListService] and shows the empty line instead when nothing is planned. */
+  private fun bindList(context: Context, views: RemoteViews, snapshot: WidgetSnapshot?, day: WidgetDay?, tints: Boolean) {
+    val hasItems = day?.items?.isNotEmpty() == true
+    if (hasItems) {
+      val service = Intent(context, WidgetListService::class.java).putExtra(WidgetListService.EXTRA_TINTS, tints)
+      // The data URI makes each variant a distinct intent, so a launcher rebinds the adapter when the tints change.
+      service.data = Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME))
+      views.setRemoteAdapter(R.id.dayform_widget_list, service)
+      views.setPendingIntentTemplate(R.id.dayform_widget_list, launchIntent(context) ?: return)
+      views.setViewVisibility(R.id.dayform_widget_list, View.VISIBLE)
+    } else {
+      views.setViewVisibility(R.id.dayform_widget_list, View.GONE)
+    }
+
+    if ((day?.total ?: 0) <= 0) {
+      views.setTextViewText(R.id.dayform_widget_empty, snapshot?.labels?.empty ?: context.getString(R.string.dayform_widget_empty))
+      if (WidgetBackground.exists(context)) views.setTextColor(R.id.dayform_widget_empty, context.getColor(R.color.dayform_widget_text_secondary_photo))
+      views.setViewVisibility(R.id.dayform_widget_empty, View.VISIBLE)
+    } else {
+      views.setViewVisibility(R.id.dayform_widget_empty, View.GONE)
+    }
   }
 
   private const val DEFAULT_CARD_WIDTH_DP = 280
@@ -111,8 +145,7 @@ internal object WidgetRenderer {
    */
   private fun bindPet(context: Context, views: RemoteViews, snapshot: WidgetSnapshot?, day: WidgetDay?, capacity: Int, options: Bundle?, hasMarks: Boolean) {
     val total = day?.total ?: 0
-    val plan = planRows(total, day?.items?.size ?: 0, capacity)
-    val usedLines = plan.shown + if (plan.showMore) 1 else 0
+    val usedLines = minOf(day?.items?.size ?: 0, capacity)
     val reportedWidth = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
     val reportedHeight = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
     val widthDp = if (reportedWidth > 0) reportedWidth + launcherWidthFixDp else 0
@@ -140,7 +173,6 @@ internal object WidgetRenderer {
     if (accent == null) return
     views.setTextColor(R.id.dayform_widget_count, accent.primary)
     views.setTextColor(R.id.dayform_widget_marks, accent.primary)
-    views.setTextColor(R.id.dayform_widget_more, accent.primary)
     if (!tints) return
     tintBackground(views, R.id.dayform_widget_count, accent.tint)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -172,7 +204,7 @@ internal object WidgetRenderer {
       tintBackground(views, R.id.dayform_widget_root, null)
       views.setColorStateList(R.id.dayform_widget_progress, "setProgressBackgroundTintList", null as ColorStateList?)
       views.setColorStateList(R.id.dayform_widget_title, "setTextColor", R.color.dayform_widget_text_primary)
-      // Over a picture the date and the empty line keep the darker grey that bindHeader and bindRows give them.
+      // Over a picture the date and the empty line keep the darker grey that bindHeader and bindList give them.
       if (!WidgetBackground.exists(context)) {
         views.setColorStateList(R.id.dayform_widget_date, "setTextColor", R.color.dayform_widget_text_secondary)
         views.setColorStateList(R.id.dayform_widget_empty, "setTextColor", R.color.dayform_widget_text_secondary)
@@ -227,57 +259,10 @@ internal object WidgetRenderer {
     views.setViewVisibility(R.id.dayform_widget_progress, View.VISIBLE)
   }
 
-  private fun bindRows(
-    context: Context,
-    views: RemoteViews,
-    snapshot: WidgetSnapshot?,
-    day: WidgetDay?,
-    capacity: Int,
-    nowMs: Long,
-    accent: WidgetAccent?,
-    tints: Boolean,
-    card: WidgetCard?,
-  ) {
-    val items = day?.items.orEmpty()
-    val total = day?.total ?: 0
-    val plan = planRows(total, items.size, capacity)
-    val nextIndex = nextIndex(items.take(plan.shown), nowMs)
-
-    for (index in ROWS.indices) {
-      if (index < plan.shown) {
-        val state = when {
-          items[index].done -> RowState.DONE
-          index == nextIndex -> RowState.NEXT
-          else -> RowState.UPCOMING
-        }
-        bindRow(context, views, ROWS[index], items[index], state, accent, tints, card)
-        bindToggle(context, views, ROWS[index].row, index, items[index])
-      } else {
-        views.setViewVisibility(ROWS[index].row, View.GONE)
-      }
-    }
-
-    if (plan.showMore && snapshot != null) {
-      views.setTextViewText(R.id.dayform_widget_more, "+" + plan.hidden + " " + snapshot.labels.more)
-      views.setViewVisibility(R.id.dayform_widget_more, View.VISIBLE)
-    } else {
-      views.setViewVisibility(R.id.dayform_widget_more, View.GONE)
-    }
-
-    if (total <= 0) {
-      views.setTextViewText(R.id.dayform_widget_empty, snapshot?.labels?.empty ?: context.getString(R.string.dayform_widget_empty))
-      if (WidgetBackground.exists(context)) views.setTextColor(R.id.dayform_widget_empty, context.getColor(R.color.dayform_widget_text_secondary_photo))
-      views.setViewVisibility(R.id.dayform_widget_empty, View.VISIBLE)
-    } else {
-      views.setViewVisibility(R.id.dayform_widget_empty, View.GONE)
-    }
-  }
-
   /** `card` is the style's card colours (null: the resource colours, or the darker greys over a picture). */
   private fun bindRow(
     context: Context,
     views: RemoteViews,
-    ids: RowIds,
     item: WidgetItem,
     state: RowState,
     userAccent: WidgetAccent?,
@@ -291,10 +276,9 @@ internal object WidgetRenderer {
     val muted = card?.done ?: context.getColor(if (onPicture) R.color.dayform_widget_text_done_photo else R.color.dayform_widget_text_done)
     val accent = userAccent?.primary ?: context.getColor(R.color.dayform_widget_accent)
 
-    views.setViewVisibility(ids.row, View.VISIBLE)
-    views.setInt(ids.row, "setBackgroundResource", if (state == RowState.NEXT) R.drawable.dayform_widget_row_next else R.drawable.dayform_widget_row_plain)
+    views.setInt(R.id.dayform_widget_row, "setBackgroundResource", if (state == RowState.NEXT) R.drawable.dayform_widget_row_next else R.drawable.dayform_widget_row_plain)
     views.setInt(
-      ids.bar,
+      R.id.dayform_widget_bar,
       "setBackgroundResource",
       when (state) {
         RowState.DONE -> R.drawable.dayform_widget_bar_done
@@ -303,9 +287,8 @@ internal object WidgetRenderer {
       },
     )
 
-    if (state == RowState.NEXT && userAccent != null && tints) {
-      tintBackground(views, ids.row, userAccent.tint)
-    }
+    // Every draw sets the row's tint too (null = the drawable's own colour), so a row that stops being the next one loses it.
+    if (tints) tintBackground(views, R.id.dayform_widget_row, if (state == RowState.NEXT) userAccent?.tint else null)
     // Every draw sets the bar's tint (null = the drawable's own colour): the launcher reuses the views of the last draw,
     // so a row that was the next one, or drawn in a style, would otherwise keep that colour. `card` implies the tints.
     if (tints) {
@@ -314,35 +297,18 @@ internal object WidgetRenderer {
         RowState.DONE -> card?.doneBar
         RowState.UPCOMING -> card?.muted
       }
-      tintBackground(views, ids.bar, barTint)
+      tintBackground(views, R.id.dayform_widget_bar, barTint)
     }
 
-    views.setTextViewText(ids.time, item.start)
-    views.setTextColor(ids.time, if (state == RowState.DONE) muted else if (state == RowState.NEXT) accent else primary)
+    views.setTextViewText(R.id.dayform_widget_time, item.start)
+    views.setTextColor(R.id.dayform_widget_time, if (state == RowState.DONE) muted else if (state == RowState.NEXT) accent else primary)
 
-    views.setTextViewText(ids.title, titleText(item))
-    views.setTextColor(ids.title, if (state == RowState.DONE) muted else primary)
+    views.setTextViewText(R.id.dayform_widget_title_row, titleText(item))
+    views.setTextColor(R.id.dayform_widget_title_row, if (state == RowState.DONE) muted else primary)
 
-    views.setTextViewText(ids.duration, if (item.durationMin > 0) formatDuration(item.durationMin) else "")
-    views.setTextColor(ids.duration, if (state == RowState.DONE) muted else secondary)
+    views.setTextViewText(R.id.dayform_widget_duration, if (item.durationMin > 0) formatDuration(item.durationMin) else "")
+    views.setTextColor(R.id.dayform_widget_duration, if (state == RowState.DONE) muted else secondary)
   }
-
-  /**
-   * A tap on a row ticks (or unticks) its task: an explicit broadcast to [WidgetActionReceiver], which flips the row in the
-   * stored snapshot and queues the wish for the app. The request code is the row's place and the intent is updated on
-   * every draw, so a row always carries the id it shows now. Rows without an id (not today's) stay plain.
-   */
-  private fun bindToggle(context: Context, views: RemoteViews, rowId: Int, index: Int, item: WidgetItem) {
-    val taskId = item.id ?: return
-    val intent = Intent(context, WidgetActionReceiver::class.java)
-      .setAction(WidgetToggle.ACTION)
-      .putExtra(WidgetToggle.EXTRA_ID, taskId)
-    val pending = PendingIntent.getBroadcast(context, TOGGLE_REQUEST_BASE + index, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    views.setOnClickPendingIntent(rowId, pending)
-  }
-
-  /** Request codes of the row taps; 0 is the tap on the card itself, which opens the app. */
-  private const val TOGGLE_REQUEST_BASE = 100
 
   /** The first unfinished task that has not ended yet; earlier unfinished ones stay plain rows (they are overdue). */
   private fun nextIndex(items: List<WidgetItem>, nowMs: Long): Int {
@@ -362,20 +328,11 @@ internal object WidgetRenderer {
     return hours * MINUTES_PER_HOUR + minutes
   }
 
-  /** `capacity` counts text lines, including the "+N more" line. */
-  private fun planRows(total: Int, available: Int, capacity: Int): RowPlan {
-    val fitsAll = total <= minOf(capacity, ROWS.size)
-    val wanted = if (fitsAll) total else maxOf(minOf(capacity - 1, ROWS.size), 1)
-    val shown = minOf(wanted, available, ROWS.size)
-    val hidden = total - shown
-    return RowPlan(shown = shown, hidden = hidden, showMore = hidden > 0 && capacity >= 2)
-  }
-
-  /** Lines that fit, from the smallest height the launcher reports (so rows are never clipped). */
+  /** Lines that fit without scrolling, from the smallest height the launcher reports. */
   private fun lineCapacity(options: Bundle?, hasMarks: Boolean): Int {
     val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
     if (minHeightDp <= 0) return DEFAULT_CAPACITY
-    return ((minHeightDp - HEADER_DP - (if (hasMarks) MARKS_DP else 0)) / LINE_DP).coerceIn(1, ROWS.size + 1)
+    return ((minHeightDp - HEADER_DP - (if (hasMarks) MARKS_DP else 0)) / LINE_DP).coerceIn(1, MAX_CAPACITY)
   }
 
   /** The title, struck through when the task is done; empty when the user hides titles on the widget. */
@@ -397,15 +354,14 @@ internal object WidgetRenderer {
     }
   }
 
-  private fun bindClick(context: Context, views: RemoteViews) {
-    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+  /** Opens the app; the card and every row of the list share it (the list gets it as its click template). */
+  private fun launchIntent(context: Context): PendingIntent? {
+    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-    val pending = PendingIntent.getActivity(
-      context,
-      0,
-      launch,
-      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-    views.setOnClickPendingIntent(R.id.dayform_widget_root, pending)
+    return PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+  }
+
+  private fun bindClick(context: Context, views: RemoteViews) {
+    views.setOnClickPendingIntent(R.id.dayform_widget_root, launchIntent(context) ?: return)
   }
 }

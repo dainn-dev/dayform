@@ -51,6 +51,7 @@ describe("defaults", () => {
       widget: { showTitles: true },
       pet: { kind: "gray-cat", walks: true, last: "gray-cat" },
       updates: { autoOta: true },
+      expenses: { currency: "VND" },
     });
     expect(ACCENT_IDS).toEqual(["violet", "ocean", "lagoon", "forest", "sunset", "blossom"]);
   });
@@ -87,6 +88,7 @@ describe("resolveSettings", () => {
       widget: { showTitles: false },
       pet: { kind: "off", walks: false, last: "dog" },
       updates: { autoOta: false },
+      expenses: { currency: "VND" },
     };
     expect(resolveSettings(raw)).toEqual(raw as never);
   });
@@ -125,6 +127,12 @@ describe("resolveSettings", () => {
     expect(result.widget.showTitles).toBe(true);
     expect(result.pet).toEqual(DEFAULT_SETTINGS.pet);
     expect(result.updates.autoOta).toBe(true);
+  });
+
+  test("the expense currency is one of the supported ones, else VND, and never harms another group", () => {
+    expect(resolveSettings({ expenses: { currency: "USD" } }).expenses.currency).toBe("USD");
+    expect(resolveSettings({ expenses: { currency: "GBP" }, accent: "ocean" })).toMatchObject({ expenses: { currency: "VND" }, accent: "ocean" });
+    expect(resolveSettings({ expenses: "bad" }).expenses).toEqual({ currency: "VND" });
   });
 
   test("a group that is not an object falls back as a whole", () => {

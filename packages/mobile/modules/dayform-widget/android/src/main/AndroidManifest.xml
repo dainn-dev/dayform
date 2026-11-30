@@ -27,10 +27,11 @@
         android:resource="@xml/dayform_widget_info_large" />
     </receiver>
 
-    <!-- A tap on a widget row (explicit PendingIntent of the widget itself). Not reachable by other apps. -->
-    <receiver
-      android:name="dev.dayform.widget.WidgetActionReceiver"
-      android:exported="false" />
+    <!-- Supplies display-only rows to the widget's scrolling task list. Only the system launcher may bind it. -->
+    <service
+      android:name="dev.dayform.widget.WidgetListService"
+      android:exported="false"
+      android:permission="android.permission.BIND_REMOTEVIEWS" />
 
     <!-- Midnight alarm (explicit PendingIntent) and system time/boot broadcasts. Not reachable by other apps. -->
     <receiver

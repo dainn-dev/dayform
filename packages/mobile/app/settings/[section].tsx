@@ -12,5 +12,7 @@ export default function SettingsScreen() {
   const { section } = useLocalSearchParams<{ section?: string | string[] }>();
   const row = findPage(section);
   if (row === null) return <Redirect href="/(tabs)/personal" />;
+  // Expenses is a root screen opened from the Personal row, not a SettingsPage body.
+  if (row.slug === "expenses") return <Redirect href="/expenses" />;
   return <SettingsPage row={row} />;
 }

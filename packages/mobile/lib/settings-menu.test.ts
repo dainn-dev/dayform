@@ -57,7 +57,7 @@ describe("registry", () => {
   test("lists the pages of the design in order", () => {
     expect(MENU_GROUPS.map(group => group.rows.map(row => row.id))).toEqual([
       ["appearance", "assistant", "ssh", "cultivation"],
-      ["new-tasks", "calendar", "categories"],
+      ["new-tasks", "calendar", "categories", "expenses"],
       ["notifications", "widget"],
       ["cycle", "cycle-tracking"],
       ["backup"],
@@ -123,6 +123,7 @@ describe("rowHref", () => {
   test("pages open /settings/<slug>", () => {
     expect(rowHref("calendar", inputs())).toBe("/settings/calendar");
     expect(rowHref("about", inputs())).toBe("/settings/about");
+    expect(rowHref("expenses", inputs())).toBe("/expenses");
   });
 
   test("the cycle row opens the tracker only when it is on and loaded", () => {

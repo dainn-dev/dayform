@@ -135,6 +135,5 @@ internal object WidgetSnapshotParser {
     start = item.getString("s"),
     durationMin = item.optInt("d", 0),
     done = item.optInt("x", 0) == 1,
-    id = item.optString("i", "").ifEmpty { null },
   )
 }

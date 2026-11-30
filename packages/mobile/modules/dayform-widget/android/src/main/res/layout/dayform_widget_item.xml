@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One scrolling row of the widget's task list. The padding on top is the gap between rows (list items cannot carry margins). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dayform_widget_item"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="3dp">
+
+    <LinearLayout
+        android:id="@+id/dayform_widget_row"
+        style="@style/DayformWidgetRowBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <ImageView
+            android:id="@+id/dayform_widget_bar"
+            style="@style/DayformWidgetBar"
+            android:layout_width="3dp"
+            android:layout_height="16dp"
+            android:layout_marginEnd="9dp"
+            android:background="@drawable/dayform_widget_bar_upcoming" />
+
+        <TextView
+            android:id="@+id/dayform_widget_time"
+            style="@style/DayformWidgetTime"
+            android:layout_width="44dp"
+            android:layout_height="wrap_content"
+            android:shadowColor="#CCFFFFFF"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="3" />
+
+        <TextView
+            android:id="@+id/dayform_widget_title_row"
+            style="@style/DayformWidgetRowTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:shadowColor="#CCFFFFFF"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="3" />
+
+        <TextView
+            android:id="@+id/dayform_widget_duration"
+            style="@style/DayformWidgetDuration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:shadowColor="#CCFFFFFF"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="3" />
+    </LinearLayout>
+</FrameLayout>

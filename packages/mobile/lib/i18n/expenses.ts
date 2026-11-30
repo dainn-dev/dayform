@@ -1,0 +1,18 @@
+export const vi: Record<string, string> = {
+  "Expenses": "Chi tiêu", "Local record of what you spend": "Sổ chi tiêu lưu trên máy",
+  "Spent this month": "Đã chi tháng này", "Previous month": "Tháng trước", "Next month": "Tháng sau", "By category": "Theo nhóm",
+  "Add an expense": "Thêm khoản chi", "Write it like you say it": "Viết như bạn nói",
+  "Lunch 45k, taxi 120k #transport": "Ăn trưa 45k, taxi 120k #transport",
+  "No expenses this month yet. Try a sentence like “lunch 45k” or “taxi 120.000đ yesterday”.": "Tháng này chưa có khoản chi nào. Thử một câu như “ăn trưa 45k” hoặc “taxi 120.000đ hôm qua”.",
+  "Not included in backups yet.": "Chưa nằm trong bản sao lưu.",
+  "Amounts are shown in {currency}. Changing the currency does not convert what you already wrote.": "Số tiền hiển thị bằng {currency}. Đổi loại tiền không quy đổi những khoản đã ghi.",
+  "Currency": "Loại tiền", "New expense": "Khoản chi mới", "Edit expense": "Sửa khoản chi", "Amount": "Số tiền", "Date": "Ngày", "Note": "Ghi chú", "Category": "Nhóm",
+  "Save": "Lưu", "Delete": "Xoá", "Delete this expense?": "Xoá khoản chi này?", "Close": "Đóng",
+  "Enter an amount greater than zero.": "Nhập số tiền lớn hơn 0.", "The note is too long.": "Ghi chú quá dài.",
+  "Could not save the expense. Please try again.": "Không thể lưu khoản chi. Vui lòng thử lại.",
+  "Expenses could not be loaded, so they cannot be changed now. Try reopening the app.": "Không thể tải khoản chi nên chưa thể thay đổi. Hãy mở lại ứng dụng.",
+  "How much was it?": "Bao nhiêu tiền?", "Record": "Ghi lại", "Cancel": "Hủy", "Added": "Đã thêm", "A future date": "Ngày trong tương lai",
+  "This amount is in another currency. Change the currency first.": "Số tiền này thuộc loại tiền khác. Hãy đổi loại tiền trước.", "That amount is too large.": "Số tiền này quá lớn.",
+  "Food": "Ăn uống", "Transport": "Đi lại", "Home": "Nhà cửa", "Shopping": "Mua sắm", "Health": "Sức khỏe", "Fun": "Giải trí", "Other": "Khác",
+  "Record this expense?": "Ghi khoản chi này?", "Shall I record it?": "Mình ghi lại nhé?",
+};

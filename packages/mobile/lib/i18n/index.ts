@@ -12,6 +12,7 @@ import { vi as cycleNotify } from "./cycle-notify";
 import { vi as cyclePrivacy } from "./cycle-privacy";
 import { vi as cycleUi } from "./cycle-ui";
 import { vi as errors } from "./errors";
+import { vi as expenses } from "./expenses";
 import { vi as exploreScheduled } from "./explore-paging";
 import { vi as gestures } from "./gestures";
 import { vi as greeting } from "./greeting";
@@ -60,6 +61,7 @@ export const extraTranslations: Record<string, string> = {
   ...cyclePrivacy,
   ...cycleUi,
   ...errors,
+  ...expenses,
   ...exploreScheduled,
   ...gestures,
   ...greeting,

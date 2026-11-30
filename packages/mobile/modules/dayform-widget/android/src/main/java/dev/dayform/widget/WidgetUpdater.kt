@@ -20,6 +20,7 @@ internal object WidgetUpdater {
     // A launcher that cannot apply the accent tints would show an endless spinner, so those widgets get the plain colours.
     if (!applies(context, views)) views = WidgetRenderer.render(context, options, tints = false).also { applies(context, it) }
     manager.updateAppWidget(widgetId, views)
+    manager.notifyAppWidgetViewDataChanged(widgetId, R.id.dayform_widget_list)
   }
 
   /** Applies the views once here: a launcher that cannot apply them shows a spinner and says nothing, this says why. */

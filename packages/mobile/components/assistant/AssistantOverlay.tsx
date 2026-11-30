@@ -36,6 +36,10 @@ import { useTasks } from "../../lib/tasks-context";
 import { ChatSheet } from "./ChatSheet";
 import { useAiChat } from "./use-ai-chat";
 import { useAssistantAdd } from "./use-assistant-add";
+import { useAssistantExpense } from "./use-assistant-expense";
+import { answerExpenseQuery, expenseInputNeedsStore, expenseQuestion } from "../../lib/expense-intent";
+import { useExpenses } from "../../lib/expenses-context";
+import { formatMoney } from "../../lib/money";
 import { AssistantFigure } from "./AssistantFigure";
 import { PlanFormSheet } from "../plans/PlanFormSheet";
 
@@ -102,6 +106,9 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   });
   // Adding a task by talking, when the AI chat is off: understood on the device, read out, written after a yes.
   const add = useAssistantAdd();
+  const expense = useAssistantExpense();
+  const expenseState = useExpenses();
+  const { settings: expenseSettings } = useSettings();
   const { openQuickAdd } = useQuickAdd();
   const finishAdd = async (yes: boolean) => {
     touched();
@@ -111,7 +118,69 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
     setSpoken(!yes ? LINES.addDeclined : saved ? { text: LINES.added.text, vars: { title } } : LINES.addFailed);
     dispatch({ type: "questionChosen" });
   };
+  const finishExpense = async (yes: boolean) => {
+    touched();
+    const parts = expense.pending?.parts ?? [];
+    const saved = await expense.answer(yes);
+    dispatch({ type: "asked" });
+    setSpoken(!yes ? LINES.expenseDeclined : saved ? { text: LINES.expenseAdded.text, vars: { what: parts.join(", ") } } : LINES.expenseFailed);
+    dispatch({ type: "questionChosen" });
+  };
+  /**
+   * Spending is understood on the device and never goes to the AI provider: a question about it is answered from the
+   * stored expenses, a sentence with an amount becomes a proposal that waits for a yes. Returns true when it took the text.
+   */
+  const routeExpense = (text: string, inChat: boolean): boolean => {
+    const now = new Date();
+    const ledgerReady = expenseState.ready && !expenseState.locked;
+    const reply = (line: Line) => {
+      if (inChat) chat.addLocalExchange(text, fill(t(line.text), line.vars));
+      else {
+        dispatch({ type: "asked" });
+        setSpoken(line);
+        dispatch({ type: "questionChosen" });
+      }
+    };
+    // Expense data never goes to the AI provider, even while the ledger cannot be read: say so instead of answering from nothing.
+    if (!ledgerReady && expenseInputNeedsStore(text, { currency: expenseSettings.expenses.currency, now, state: { items: [], categories: [] } })) {
+      reply(LINES.expenseNotReady);
+      return true;
+    }
+    const query = answerExpenseQuery(text, { items: [...expenseState.items], categories: [...expenseState.categories] }, now, expenseSettings.expenses.currency);
+    if (query !== null) {
+      expense.cancel();
+      const amount = formatMoney(query.amount, query.currency, language === "vi" ? "vi-VN" : "en-US");
+      const key = query.kind === "today-total" ? "Today you spent {amount}." : query.kind === "month-total" ? "This month you spent {amount}." : "This month you spent {amount} on that.";
+      reply({ text: key, vars: { amount } });
+      return true;
+    }
+    // A spending question this phone cannot answer is still not sent to the AI provider.
+    if (expenseQuestion(text)) {
+      reply(LINES.expenseCannotAnswer);
+      return true;
+    }
+    const proposal = expense.propose(text);
+    if (proposal.kind === "none") return false;
+    add.cancel();
+    if (proposal.kind === "proposal") {
+      const read = `${proposal.proposal.parts.join(", ")}. ${t("Shall I record it?")}`;
+      if (inChat) {
+        chat.addLocalExchange(text, read);
+        closeChat();
+      } else {
+        dispatch({ type: "asked" });
+        setSpoken({ text: "{reply}", vars: { reply: read } });
+        dispatch({ type: "questionChosen" });
+      }
+      return true;
+    }
+    reply(proposal.kind === "needs-amount" ? LINES.expenseNeedsAmount : proposal.kind === "wrong-currency" ? LINES.expenseWrongCurrency : LINES.expenseInvalidAmount);
+    return true;
+  };
   const openChat = () => {
+    // A proposal waiting for a yes is hidden while the chat is open, so it must not be answerable from there.
+    expense.cancel();
+    add.cancel();
     setChatOpen(true);
     dispatch({ type: machine.state === "sleepy" ? "poked" : "asked" });
   };
@@ -496,6 +565,14 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
       dispatch({ type: "cancelled" });
       return;
     }
+    if (expense.pending) {
+      const word = parseYesNo(text);
+      if (word) {
+        void finishExpense(word === "yes");
+        return;
+      }
+      expense.cancel();
+    }
     if (add.pending) {
       const word = parseYesNo(text);
       if (word) {
@@ -528,6 +605,8 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
       void askPeriod(text, chatOpen);
       return;
     }
+    // Spending stays on the device: answered from the stored expenses, or proposed and written after a yes.
+    if (routeExpense(text, chatOpen)) return;
     if (chat.readiness === "ready") {
       void chat.send(text);
       return;
@@ -719,11 +798,19 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
     {planOpen && <PlanFormSheet visible onClose={() => setPlanOpen(false)} />}
     {/* Drawn before the assistant, so the assistant stays on top of its chat and can still be dragged. */}
     <ChatSheet visible={chatOpen} name={assistantName} entries={chat.entries} busy={chat.busy} readiness={chat.readiness}
-      onSend={text => { touched(); if (matchPeriod(text)) void askPeriod(text, true); else void chat.send(text); }} onAnswer={chat.answer} onClose={closeChat} onClear={chat.clear}
+      onSend={text => { touched(); expense.cancel(); add.cancel(); if (matchPeriod(text)) void askPeriod(text, true); else if (!routeExpense(text, true)) void chat.send(text); }} onAnswer={chat.answer} onClose={closeChat} onClear={chat.clear}
       listening={voiceInput.mode === "question" || soniox.mode === "once"} heard={heard} onMic={listenOnce}
       recording={soniox.mode === "once"} onSheetTop={setSheetTop} onPlan={() => { closeChat(); setPlanOpen(true); }} />
     <Animated.View style={[s.holder, { transform: position.getTranslateTransform() }]} {...pan.panHandlers}>
-      {chatOpen ? null : add.pending
+      {chatOpen ? null : expense.pending
+        ? <View style={[s.bubble, ...bubblePlace]} accessibilityLiveRegion="polite">
+          <Text style={s.bubbleTitle}>{t("Record this expense?")}</Text>
+          <Text style={s.bubbleText}>{expense.pending.parts.join(" · ")}</Text>
+          {expense.pending.note ? <Text style={s.bubbleText}>{expense.pending.note}</Text> : null}
+          <Pressable onPress={() => { void finishExpense(true); }} accessibilityRole="button" style={s.question}><Text style={s.questionText}>{t("Agree")}</Text></Pressable>
+          <Pressable onPress={() => { void finishExpense(false); }} accessibilityRole="button" style={s.close}><Text style={s.closeText}>{t("No")}</Text></Pressable>
+        </View>
+        : add.pending
         ? <View style={[s.bubble, ...bubblePlace]} accessibilityLiveRegion="polite">
           <Text style={s.bubbleTitle}>{add.pending.title}</Text>
           <Text style={s.bubbleText}>{add.pending.parts.join(" · ")}</Text>
@@ -743,6 +830,9 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
           </Pressable>)}
           <Pressable onPress={() => { touched(); dispatch({ type: "cancelled" }); openQuickAdd(); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t("Add a task")}</Text>
+          </Pressable>
+          <Pressable onPress={() => { touched(); voiceTurn.current = true; setHeard(""); void captureOnce().then(ok => { if (ok) return; voiceTurn.current = false; dispatch({ type: "cancelled" }); setSpoken(LINES.noMic); }); }} accessibilityRole="button" style={s.question}>
+            <Text style={s.questionText}>{t("Add an expense")}</Text>
           </Pressable>
           {periodOn && <Pressable onPress={() => { void askPeriod(t(PERIOD_QUESTION), false); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t(PERIOD_QUESTION)}</Text>

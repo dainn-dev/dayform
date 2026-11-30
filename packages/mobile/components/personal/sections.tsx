@@ -58,6 +58,8 @@ export const SETTINGS_PAGES: Record<PageSlug, SettingsPageEntry> = {
   cultivation: single(CultivationSection),
   "new-tasks": single(DefaultsSection, true),
   calendar: single(CalendarSection),
+  // The Expenses row opens the /expenses screen (lib/settings-menu.ts `rowHref`), so this page body is never shown.
+  expenses: { parts: [] },
   categories: {
     parts: [
       { title: "Categories", Component: CategoriesSection },

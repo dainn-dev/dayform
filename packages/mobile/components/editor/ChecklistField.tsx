@@ -12,6 +12,9 @@ type Props = { value: ChecklistItem[]; onChange: (value: ChecklistItem[]) => voi
 const TOUCH_TARGET = 44;
 const CHECK_SIZE = 22;
 
+/** A step is one line of text that wraps on screen: a pasted line break becomes a space. */
+const singleLine = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, " ");
+
 /** The steps of a task: tick, rename or remove each one, and add more below. Blank steps are dropped on save. */
 export function ChecklistField({ value, onChange }: Props) {
   const { t } = useLanguage();
@@ -39,16 +42,16 @@ export function ChecklistField({ value, onChange }: Props) {
           accessibilityLabel={`${step.done ? t("Untick") : t("Tick")} ${step.text}`} style={s.target}>
           <View style={[s.check, step.done && s.checkOn]}><Ionicons name="checkmark" size={14} color={step.done ? colors.onPrimary : "transparent"} /></View>
         </Pressable>
-        <TextInput value={step.text} onChangeText={text => replace(index, { text })} onFocus={revealOnFocus} maxLength={MAX_CHECKLIST_TEXT}
-          accessibilityLabel={t("Step")} style={[s.text, step.done && s.textDone]} />
+        <TextInput value={step.text} onChangeText={text => replace(index, { text: singleLine(text) })} onFocus={revealOnFocus} maxLength={MAX_CHECKLIST_TEXT}
+          multiline scrollEnabled={false} submitBehavior="blurAndSubmit" accessibilityLabel={t("Step")} style={[s.text, step.done && s.textDone]} />
         <Pressable onPress={() => remove(index)} accessibilityRole="button" accessibilityLabel={`${t("Remove step")} ${step.text}`} style={s.target}>
           <Ionicons name="close" size={18} color={colors.mutedForeground} />
         </Pressable>
       </View>)}
       <View style={s.row}>
         <View style={s.target}><Ionicons name="add" size={20} color={colors.primary} /></View>
-        <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={add} onBlur={add} onFocus={revealOnFocus} editable={!full} maxLength={MAX_CHECKLIST_TEXT}
-          blurOnSubmit={false} returnKeyType="done" accessibilityLabel={t("Add a step")} placeholder={full ? t("That is the most steps") : t("Add a step")}
+        <TextInput value={draft} onChangeText={text => setDraft(singleLine(text))} onSubmitEditing={add} onBlur={add} onFocus={revealOnFocus} editable={!full} maxLength={MAX_CHECKLIST_TEXT}
+          multiline scrollEnabled={false} submitBehavior="submit" returnKeyType="done" accessibilityLabel={t("Add a step")} placeholder={full ? t("That is the most steps") : t("Add a step")}
           placeholderTextColor={colors.placeholder} style={s.text} />
       </View>
     </View>
@@ -57,7 +60,7 @@ export function ChecklistField({ value, onChange }: Props) {
 
 const makeStyles = ({ colors: c, radius, space, type }: Theme) => StyleSheet.create({
   box: { backgroundColor: c.card, borderRadius: radius.md, borderWidth: 1, borderColor: c.inputBorder, paddingHorizontal: 6, paddingVertical: space.xs },
-  row: { flexDirection: "row", alignItems: "center" },
+  row: { flexDirection: "row", alignItems: "flex-start" },
   target: { width: TOUCH_TARGET, height: TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   check: { width: CHECK_SIZE, height: CHECK_SIZE, borderRadius: CHECK_SIZE / 2, borderWidth: 1.5, borderColor: c.checkBorder, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: c.primary, borderColor: c.primary },

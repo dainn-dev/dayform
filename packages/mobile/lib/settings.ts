@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES } from "./money";
 import { reminderOptions } from "./planner";
 import type { KeyValueStorage } from "./task-storage";
 
@@ -189,6 +190,8 @@ const settingsSchema = z.object({
   pet: group(z.object({ kind: choice(PET_KINDS, "gray-cat"), walks: flag(true), last: choice(PET_KINDS, "gray-cat") })),
   /** App content (over-the-air) updates; the APK update check keeps its own preference in update-state. */
   updates: group(z.object({ autoOta: flag(true) })),
+  /** Currency used by the local expense ledger. Changing it never converts stored amounts. */
+  expenses: group(z.object({ currency: choice(CURRENCIES, "VND") })),
 });
 
 /** All fields required: what the app reads after resolution. */
