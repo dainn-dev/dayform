@@ -1,0 +1,56 @@
+import { z } from "zod";
+import type { Category } from "./planner";
+
+export const MAX_PLANS = 20;
+const ID_PATTERN = /^p_[a-z0-9]{8}$/;
+const MILESTONE_PATTERN = /^m_[a-z0-9]{8}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export type PlanMilestone = { id: string; title: string; outcome: string; startDate: string; endDate: string };
+export type Plan = {
+  id: string; title: string; level?: string; startDate: string; endDate: string; minutesPerDay: number;
+  weekdays: number[]; category: Category; createdAt: string; milestones: PlanMilestone[];
+};
+export type PlansState = { items: Plan[] };
+export const DEFAULT_PLANS_STATE: PlansState = { items: [] };
+export type PlanFailure = "limit" | "unknown";
+export type PlanResult = { ok: true; state: PlansState; id?: string } | { ok: false; reason: PlanFailure };
+
+const planSchema = z.object({
+  id: z.string().regex(ID_PATTERN), title: z.string().min(1).max(120), level: z.string().max(120).optional(),
+  startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
+  minutesPerDay: z.number().int().min(15).max(480), weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  category: z.string().min(1).max(40), createdAt: z.string().min(1).max(40),
+  milestones: z.array(z.object({
+    id: z.string().regex(MILESTONE_PATTERN), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
+    startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
+  })).min(1).max(8),
+});
+
+export function parsePlansText(text: string): { state: PlansState; valid: boolean; lossy: boolean } {
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return { state: DEFAULT_PLANS_STATE, valid: false, lossy: true }; }
+  const list = typeof raw === "object" && raw !== null && Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items : null;
+  if (!list || list.length > MAX_PLANS) return { state: DEFAULT_PLANS_STATE, valid: false, lossy: true };
+  const ids = new Set<string>();
+  const items: Plan[] = [];
+  for (const record of list) {
+    const parsed = planSchema.safeParse(record);
+    if (!parsed.success || ids.has(parsed.data.id)) continue;
+    ids.add(parsed.data.id);
+    items.push(parsed.data);
+  }
+  return { state: { items }, valid: true, lossy: items.length !== list.length };
+}
+
+export function addPlan(state: PlansState, plan: Plan): PlanResult {
+  const existing = state.items.find(item => item.id === plan.id);
+  if (existing) return { ok: true, state, id: existing.id };
+  if (state.items.length >= MAX_PLANS) return { ok: false, reason: "limit" };
+  return { ok: true, state: { items: [...state.items, plan] }, id: plan.id };
+}
+
+export function removePlan(state: PlansState, id: string): PlanResult {
+  if (!state.items.some(plan => plan.id === id)) return { ok: false, reason: "unknown" };
+  return { ok: true, state: { items: state.items.filter(plan => plan.id !== id) } };
+}

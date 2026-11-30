@@ -37,6 +37,7 @@ import { ChatSheet } from "./ChatSheet";
 import { useAiChat } from "./use-ai-chat";
 import { useAssistantAdd } from "./use-assistant-add";
 import { AssistantFigure } from "./AssistantFigure";
+import { PlanFormSheet } from "../plans/PlanFormSheet";
 
 
 const HEIGHT = 112;
@@ -82,6 +83,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
 
   // The AI chat: while a question is out, "thinking" waits for the answer instead of its own timer.
   const [chatOpen, setChatOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const awaitingAi = useRef(false);
   const chat = useAiChat({
     onStart: () => {
@@ -714,11 +716,12 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   const rotate = anim.rotate.interpolate({ inputRange: [-360, 360], outputRange: ["-360deg", "360deg"] });
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    {planOpen && <PlanFormSheet visible onClose={() => setPlanOpen(false)} />}
     {/* Drawn before the assistant, so the assistant stays on top of its chat and can still be dragged. */}
     <ChatSheet visible={chatOpen} name={assistantName} entries={chat.entries} busy={chat.busy} readiness={chat.readiness}
       onSend={text => { touched(); if (matchPeriod(text)) void askPeriod(text, true); else void chat.send(text); }} onAnswer={chat.answer} onClose={closeChat} onClear={chat.clear}
       listening={voiceInput.mode === "question" || soniox.mode === "once"} heard={heard} onMic={listenOnce}
-      recording={soniox.mode === "once"} onSheetTop={setSheetTop} />
+      recording={soniox.mode === "once"} onSheetTop={setSheetTop} onPlan={() => { closeChat(); setPlanOpen(true); }} />
     <Animated.View style={[s.holder, { transform: position.getTranslateTransform() }]} {...pan.panHandlers}>
       {chatOpen ? null : add.pending
         ? <View style={[s.bubble, ...bubblePlace]} accessibilityLiveRegion="polite">
@@ -740,6 +743,9 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
           </Pressable>)}
           <Pressable onPress={() => { touched(); dispatch({ type: "cancelled" }); openQuickAdd(); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t("Add a task")}</Text>
+          </Pressable>
+          <Pressable onPress={() => { touched(); dispatch({ type: "cancelled" }); setPlanOpen(true); }} accessibilityRole="button" style={s.question}>
+            <Text style={s.questionText}>{t("Build a plan")}</Text>
           </Pressable>
           {periodOn && <Pressable onPress={() => { void askPeriod(t(PERIOD_QUESTION), false); }} accessibilityRole="button" style={s.question}>
             <Text style={s.questionText}>{t(PERIOD_QUESTION)}</Text>

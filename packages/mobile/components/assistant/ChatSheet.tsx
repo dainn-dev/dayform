@@ -21,6 +21,7 @@ type Props = {
   onAnswer: (id: string, yes: boolean) => void;
   onClose: () => void;
   onClear: () => void;
+  onPlan?: () => void;
   /** The microphone: listening now, what it has heard so far, and the button that starts it. */
   listening?: boolean;
   heard?: string;
@@ -40,7 +41,7 @@ const MISSING: Record<Exclude<AiReadiness, "ready">, string> = {
 };
 
 /** The AI chat with the assistant: messages, a confirmation card for every change, and the input. */
-export function ChatSheet({ visible, name, entries, busy, readiness, onSend, onAnswer, onClose, onClear, listening, heard, onMic, recording, transcribing, onSheetTop }: Props) {
+export function ChatSheet({ visible, name, entries, busy, readiness, onSend, onAnswer, onClose, onClear, listening, heard, onMic, recording, transcribing, onSheetTop, onPlan }: Props) {
   const { t } = useLanguage();
   const { colors } = useTheme();
   const s = useThemedStyles(makeStyles);
@@ -102,7 +103,10 @@ export function ChatSheet({ visible, name, entries, busy, readiness, onSend, onA
             <Text style={s.setupText}>{t(MISSING[readiness])}</Text>
             <Button label={t("Open assistant settings")} onPress={openSettings} block />
           </View>}
-          {entries.length === 0 && readiness === "ready" && <Text style={s.hint}>{t("Ask about your day, or ask me to add, move or finish a task. I will ask before changing anything.")}</Text>}
+          {entries.length === 0 && readiness === "ready" && <>
+            <Text style={s.hint}>{t("Ask about your day, or ask me to add, move or finish a task. I will ask before changing anything.")}</Text>
+            {onPlan && <Button label={t("Build a plan")} onPress={onPlan} block />}
+          </>}
           {entries.map(entry => <EntryView key={entry.id} entry={entry} s={s} onAnswer={onAnswer} />)}
           {transcribing && <Text style={s.typing} accessibilityLiveRegion="polite">{t("Turning your voice into text…")}</Text>}
           {(listening || recording) && !transcribing && <Text style={s.typing} accessibilityLiveRegion="polite">
