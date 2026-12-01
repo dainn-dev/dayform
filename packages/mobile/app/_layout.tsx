@@ -23,7 +23,7 @@ import { RoutinesProvider } from "../lib/routines-context";
 import { FocusProvider } from "../lib/focus-context";
 import { GoalsProvider } from "../lib/goals-context";
 import { PlansProvider } from "../lib/plans-context";
-import { ExpensesProvider } from "../lib/expenses-context";
+import { FinanceProvider } from "../lib/finance-context";
 import { SshHistoryProvider } from "../lib/ssh-history-context";
 import { SshHostsProvider } from "../lib/ssh-hosts-context";
 import { QuickAddProvider } from "../lib/quick-add-context";
@@ -95,7 +95,7 @@ export default function RootLayout() {
               <FocusProvider>
               <GoalsProvider>
               <PlansProvider>
-              <ExpensesProvider>
+              <FinanceProvider>
               <SshHostsProvider>
               <SshHistoryProvider>
               <QuickAddProvider>
@@ -128,7 +128,7 @@ export default function RootLayout() {
               </QuickAddProvider>
               </SshHistoryProvider>
               </SshHostsProvider>
-              </ExpensesProvider>
+              </FinanceProvider>
               </PlansProvider>
               </GoalsProvider>
               </FocusProvider>

@@ -12,6 +12,7 @@ import { MAX_RECORDS, taskSchema } from "./task-storage";
 import { addDays, dateKey, type Task } from "./planner";
 import { DEFAULT_CATEGORIES_STATE, type CategoriesState } from "./categories";
 import { DEFAULT_CYCLE_STATE, MAX_PERIODS, type CycleState } from "./cycle";
+import { EMPTY_FINANCE_STATE, type FinanceStateV2 } from "./finance-model";
 import { HEALTH_DATA_NOTICE } from "./backup";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
@@ -30,6 +31,20 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
 }
 
 const NOW = new Date(2026, 2, 5, 23, 30);
+const STAMP = "2026-03-02T12:00:00.000Z";
+const finance: FinanceStateV2 = {
+  ...EMPTY_FINANCE_STATE,
+  accounts: [{ id: "a_abcdefgh", name: "Cash", type: "cash", openingBalance: 100000, archived: false, createdAt: STAMP, updatedAt: STAMP }],
+  transactions: [{
+    id: "e_abcdefgh", type: "expense", amount: 45000, date: "2026-03-02", categoryId: "food", accountId: "a_abcdefgh",
+    sourceAccountId: null, destinationAccountId: null, note: "Lunch", merchant: "", createdAt: STAMP, updatedAt: STAMP,
+  }],
+  categories: [{ id: "x_abcdefgh", scope: "expense", name: "Coffee", archived: false, custom: true }],
+};
+const legacyExpenses = {
+  items: [{ id: "e_abcdefgh", amount: 45000, date: "2026-03-02", category: "food", note: "Lunch", createdAt: STAMP }],
+  categories: [{ id: "x_abcdefgh", name: "Coffee" }],
+};
 const envelope = (extra: Record<string, unknown> = {}) =>
   JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, tasks: [], ...extra });
 
@@ -142,6 +157,65 @@ describe("parseBackup", () => {
   test("never throws on hostile input", () => {
     for (const text of ["[[[[", '{"format":"dayform-backup","version":1,"tasks":[[],{},null]}', "\u0000", "💥"]) {
       expect(() => parseBackup(text)).not.toThrow();
+    }
+  });
+});
+
+describe("finance in a backup", () => {
+  test("round trips finance next to tasks", () => {
+    const parsed = parseBackup(serializeBackup([task("a")], NOW, { finance }));
+    expect(parsed).toEqual({ ok: true, tasks: [task("a")], rejected: 0, finance });
+  });
+
+  test("writes no finance key for an empty ledger, and an old file has none", () => {
+    expect(JSON.parse(serializeBackup([task("a")], NOW, { finance: EMPTY_FINANCE_STATE }))).not.toHaveProperty("finance");
+    expect(parseBackup(serializeBackup([task("a")], NOW))).toEqual({ ok: true, tasks: [task("a")], rejected: 0 });
+  });
+
+  test("a ledger with only an account, or only a custom category, is still written", () => {
+    expect(JSON.parse(serializeBackup([], NOW, { finance: { ...EMPTY_FINANCE_STATE, accounts: finance.accounts } }))).toHaveProperty("finance");
+    expect(JSON.parse(serializeBackup([], NOW, { finance: { ...EMPTY_FINANCE_STATE, categories: finance.categories } }))).toHaveProperty("finance");
+  });
+
+  test("a Release A backup with the v1 `expenses` field is read as a migrated finance ledger", () => {
+    const parsed = parseBackup(envelope({ expenses: legacyExpenses }));
+    expect(parsed.ok && parsed.finance?.transactions).toEqual([{
+      id: "e_abcdefgh", type: "expense", amount: 45000, date: "2026-03-02", categoryId: "food", accountId: null,
+      sourceAccountId: null, destinationAccountId: null, note: "Lunch", merchant: "", createdAt: STAMP, updatedAt: STAMP,
+    }]);
+    expect(parsed.ok && parsed.finance?.accounts).toEqual([]);
+  });
+
+  test("when a file has both fields, finance wins and the legacy field is ignored", () => {
+    const parsed = parseBackup(envelope({ finance, expenses: { items: "broken" } }));
+    expect(parsed).toEqual({ ok: true, tasks: [], rejected: 0, finance });
+  });
+
+  test("a malformed legacy `expenses` field rejects the backup too", () => {
+    expect(parseBackup(envelope({ expenses: { items: "x", categories: [] } }))).toEqual({ ok: false, reason: "wrong-format" });
+  });
+
+  test("a file with finance and no tasks is valid", () => {
+    const parsed = parseBackup(serializeBackup([], NOW, { finance }));
+    expect(parsed).toEqual({ ok: true, tasks: [], rejected: 0, finance });
+  });
+
+  test("rejects a finance ledger with an invalid row instead of silently importing a partial ledger", () => {
+    const bad = { ...finance.transactions[0], id: "e_zzzzzzzz", amount: -5 };
+    const text = envelope({ finance: { ...finance, transactions: [...finance.transactions, bad] } });
+    expect(parseBackup(text)).toEqual({ ok: false, reason: "wrong-format" });
+  });
+
+  test("measures the backup size in UTF-8 bytes, not JavaScript characters", () => {
+    const multibyteRoom = Math.floor((MAX_BACKUP_BYTES - 2) / 3) + 1;
+    const text = `["${"ế".repeat(multibyteRoom)}"]`;
+    expect(text.length).toBeLessThanOrEqual(MAX_BACKUP_BYTES);
+    expect(parseBackup(text)).toEqual({ ok: false, reason: "too-large" });
+  });
+
+  test("a malformed or over-limit finance object rejects the backup instead of silently omitting it", () => {
+    for (const value of [{ ...finance, transactions: "x" }, { version: 2, transactions: [] }, { ...finance, version: 3 }, [], 5, "x"]) {
+      expect(parseBackup(envelope({ finance: value }))).toEqual({ ok: false, reason: "wrong-format" });
     }
   });
 });

@@ -17,6 +17,7 @@ import {
   type RecoveryNotice,
 } from "../../lib/recovery-messages";
 import { useCategories } from "../../lib/categories-context";
+import { useFinance } from "../../lib/finance-context";
 import { useSpecialDays } from "../../lib/special-days-context";
 import { useCycle } from "../../lib/cycle-context";
 import { useTasks } from "../../lib/tasks-context";
@@ -57,6 +58,9 @@ export function useRecoveryActions(): RecoveryActions {
   const { state: categoriesState, importState } = useCategories();
   const { items: specialItems, importState: importSpecialDays } = useSpecialDays();
   const specialDays = useMemo(() => ({ items: [...specialItems] }), [specialItems]);
+  const financeStore = useFinance();
+  // Until the ledger is read (or if it could not be) the empty one would stand in for it, so no safety copy of it is made.
+  const finance = financeStore.ready && !financeStore.locked ? financeStore.state : undefined;
   const { state: cycleState, ready: cycleReady, locked: cycleLocked, importState: importCycle } = useCycle();
   // Until the tracker is read (or if it could not be) the defaults would stand in for it, so no safety copy of it is made.
   const cycle = cycleReady && !cycleLocked ? cycleState : undefined;
@@ -101,7 +105,7 @@ export function useRecoveryActions(): RecoveryActions {
     setPending(null);
     try {
       const outcome = await restoreRecoveryItem(AsyncStorage, mutate, key, mode, new Date(), {
-        categories: categoriesState, importCategories: importState, specialDays, importSpecialDays, cycle, importCycle, authorize,
+        categories: categoriesState, importCategories: importState, specialDays, importSpecialDays, cycle, importCycle, finance, importFinance: financeStore.importState, authorize,
       });
       setNotice(outcome.ok ? restoredNotice(outcome.summary, outcome.categories, outcome) : failure(restoreErrorMessage(outcome.reason)));
       // A replace saves the current list as a new recovery copy, so the list is out of date now.
@@ -109,7 +113,7 @@ export function useRecoveryActions(): RecoveryActions {
     } finally {
       setBusy(false);
     }
-  }, [mutate, refresh, categoriesState, importState, specialDays, importSpecialDays, cycle, importCycle, authorize]);
+  }, [mutate, refresh, categoriesState, importState, specialDays, importSpecialDays, cycle, importCycle, finance, financeStore.importState, authorize]);
 
   const ask = useCallback(async (action: PendingAction) => {
     setNotice(null);

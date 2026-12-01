@@ -1,8 +1,14 @@
 import { z } from "zod";
-import { addDays, dateKey, fromKey } from "./planner";
+import { dateKey, fromKey } from "./planner";
+import { utf8Length } from "./text-size";
 
 export const MAX_EXPENSES = 20_000;
 export const MAX_CUSTOM_CATEGORIES = 20;
+/**
+ * The ledger is one AsyncStorage value. Android can write a value it cannot read back above ~2 MB, so a ledger over this
+ * many UTF-8 bytes is treated as invalid (kept aside, writes locked) instead of being stored.
+ */
+export const MAX_EXPENSES_STORED_BYTES = 1_500_000;
 export const MAX_EXPENSE_NOTE = 200;
 export const MAX_CUSTOM_CATEGORY_NAME = 40;
 export const BUILTIN_EXPENSE_CATEGORIES = ["food", "transport", "home", "shopping", "health", "fun", "other"] as const;
@@ -45,9 +51,54 @@ export function generateExpenseCategoryId(random: () => number = Math.random): s
 
 function validDate(value: string): boolean { return DATE_KEY.test(value) && dateKey(fromKey(value)) === value; }
 
+/** True when the whole ledger, as one stored value, is within `MAX_EXPENSES_STORED_BYTES`. */
+function fitsStorage(state: ExpensesState): boolean {
+  return utf8Length(JSON.stringify(state)) <= MAX_EXPENSES_STORED_BYTES;
+}
+
+/** True when the ledger holds anything worth saving: an expense or a custom category. */
+export function hasExpensesData(state: ExpensesState): boolean {
+  return state.items.length > 0 || state.categories.length > 0;
+}
+
+/**
+ * merge: keep every current expense and category, and add the file's new ones (by id) while there is room; a new category
+ * is skipped when another one already has its name. replace: the file's ledger. The current state is returned (same
+ * reference) when a merge adds nothing, so a store can treat it as a no-op.
+ */
+export function mergeExpensesState(current: ExpensesState, incoming: ExpensesState, mode: "merge" | "replace"): ExpensesState {
+  if (mode === "replace") return incoming;
+  const knownItems = new Set(current.items.map(item => item.id));
+  const knownIds = new Set(current.categories.map(category => category.id));
+  const idByName = new Map(current.categories.map(category => [category.name.toLocaleLowerCase(), category.id]));
+  // An incoming category id that ends up under another id (same name) or nowhere (over the limit) is remapped, so its rows
+  // follow the category they belong to instead of falling back to "Other" unnoticed.
+  const remap = new Map<string, string>();
+  const addedCategories: ExpenseCategory[] = [];
+  for (const category of incoming.categories) {
+    const nameKey = category.name.toLocaleLowerCase();
+    if (knownIds.has(category.id) || BUILTIN_IDS.has(category.id)) continue;
+    const sameName = idByName.get(nameKey);
+    if (sameName !== undefined) { remap.set(category.id, sameName); continue; }
+    if (current.categories.length + addedCategories.length >= MAX_CUSTOM_CATEGORIES) { remap.set(category.id, "other"); continue; }
+    knownIds.add(category.id); idByName.set(nameKey, category.id); addedCategories.push(category);
+  }
+  const addedItems = incoming.items
+    .filter(item => !knownItems.has(item.id))
+    .slice(0, Math.max(0, MAX_EXPENSES - current.items.length))
+    .map(item => (remap.has(item.category) ? { ...item, category: remap.get(item.category) as string } : item));
+  if (addedItems.length === 0 && addedCategories.length === 0) return current;
+  return { items: [...current.items, ...addedItems], categories: [...current.categories, ...addedCategories] };
+}
+
 export function parseExpensesText(text: string): ParsedExpenses {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { state: DEFAULT_EXPENSES_STATE, valid: false, lossy: true }; }
+  return parseExpensesValue(raw);
+}
+
+/** Validates an already parsed value (a stored ledger or the `expenses` object of a backup). Never throws. */
+export function parseExpensesValue(raw: unknown): ParsedExpenses {
   if (typeof raw !== "object" || raw === null) return { state: DEFAULT_EXPENSES_STATE, valid: false, lossy: true };
   const record = raw as { items?: unknown; categories?: unknown };
   if (!Array.isArray(record.items) || !Array.isArray(record.categories) || record.items.length > MAX_EXPENSES || record.categories.length > MAX_CUSTOM_CATEGORIES) {
@@ -70,6 +121,7 @@ export function parseExpensesText(text: string): ParsedExpenses {
     if (!parsed.success || ids.has(parsed.data.id)) continue;
     ids.add(parsed.data.id); items.push(parsed.data);
   }
+  if (utf8Length(JSON.stringify({ items, categories })) > MAX_EXPENSES_STORED_BYTES) return { state: DEFAULT_EXPENSES_STATE, valid: false, lossy: true };
   return { state: { items, categories }, valid: true, lossy: items.length !== record.items.length || categories.length !== record.categories.length };
 }
 
@@ -81,7 +133,8 @@ export function addExpense(state: ExpensesState, expense: Expense): ExpenseResul
   if (!expense.category.trim() || expense.category.length > 40) return { ok: false, reason: "invalid-category" };
   if (state.items.some(item => item.id === expense.id)) return { ok: true, state, id: expense.id };
   if (state.items.length >= MAX_EXPENSES) return { ok: false, reason: "limit" };
-  return { ok: true, state: { ...state, items: [...state.items, { ...expense }] }, id: expense.id };
+  const next = { ...state, items: [...state.items, { ...expense }] };
+  return fitsStorage(next) ? { ok: true, state: next, id: expense.id } : { ok: false, reason: "limit" };
 }
 
 export function updateExpense(state: ExpensesState, id: string, patch: Partial<Omit<Expense, "id" | "createdAt">>): ExpenseResult {
@@ -92,7 +145,17 @@ export function updateExpense(state: ExpensesState, id: string, patch: Partial<O
   if (!validDate(next.date)) return { ok: false, reason: "invalid-date" };
   if (typeof next.note !== "string" || next.note.length > MAX_EXPENSE_NOTE) return { ok: false, reason: "invalid-note" };
   if (!next.category.trim() || next.category.length > 40) return { ok: false, reason: "invalid-category" };
-  return { ok: true, state: { ...state, items: state.items.map(item => item.id === id ? next : item) }, id };
+  const updated = { ...state, items: state.items.map(item => item.id === id ? next : item) };
+  return fitsStorage(updated) ? { ok: true, state: updated, id } : { ok: false, reason: "limit" };
+}
+
+/**
+ * Applies the ledger of a backup, recovery copy or snapshot (merge or replace, see `mergeExpensesState`). A result that
+ * could not be stored as one value is refused, so a merge of two valid ledgers can never produce one that fails to load.
+ */
+export function importExpensesState(current: ExpensesState, incoming: ExpensesState, mode: "merge" | "replace"): ExpenseResult {
+  const next = mergeExpensesState(current, incoming, mode);
+  return fitsStorage(next) ? { ok: true, state: next } : { ok: false, reason: "limit" };
 }
 
 export function removeExpense(state: ExpensesState, id: string): ExpenseResult {
@@ -107,7 +170,8 @@ export function addExpenseCategory(state: ExpensesState, name: string, id: strin
   if (!CATEGORY_ID.test(id)) return { ok: false, reason: "invalid-id" };
   if (state.categories.some(category => category.id === id) || BUILTIN_IDS.has(id)) return { ok: false, reason: "duplicate-name" };
   if (state.categories.length >= MAX_CUSTOM_CATEGORIES) return { ok: false, reason: "limit" };
-  return { ok: true, state: { ...state, categories: [...state.categories, { id, name: clean }] }, id };
+  const next = { ...state, categories: [...state.categories, { id, name: clean }] };
+  return fitsStorage(next) ? { ok: true, state: next, id } : { ok: false, reason: "limit" };
 }
 
 export function renameExpenseCategory(state: ExpensesState, id: string, name: string): ExpenseResult {
@@ -115,7 +179,8 @@ export function renameExpenseCategory(state: ExpensesState, id: string, name: st
   if (!clean || clean.length > MAX_CUSTOM_CATEGORY_NAME) return { ok: false, reason: "invalid-name" };
   if (!state.categories.some(category => category.id === id)) return { ok: false, reason: "unknown" };
   if (state.categories.some(category => category.id !== id && category.name.toLocaleLowerCase() === clean.toLocaleLowerCase())) return { ok: false, reason: "duplicate-name" };
-  return { ok: true, state: { ...state, categories: state.categories.map(category => category.id === id ? { ...category, name: clean } : category) }, id };
+  const next = { ...state, categories: state.categories.map(category => category.id === id ? { ...category, name: clean } : category) };
+  return fitsStorage(next) ? { ok: true, state: next, id } : { ok: false, reason: "limit" };
 }
 
 export function removeExpenseCategory(state: ExpensesState, id: string): ExpenseResult {

@@ -1,8 +1,10 @@
 import type { CategoriesState } from "./categories";
+import { hasFinanceData } from "./finance-merge";
+import type { FinanceStateV2 } from "./finance-model";
 import type { SpecialDaysState } from "./special-days";
 import { hasCycleData, type CycleState } from "./cycle";
 import { AUTH_DENIED_MESSAGE } from "./cycle-lock-guard";
-import { mergeBackup, serializeBackup, type BackupFailure, type MergeMode } from "./backup";
+import { MAX_BACKUP_BYTES, mergeBackup, serializeBackup, type BackupFailure, type MergeMode } from "./backup";
 import type { Task } from "./planner";
 import { utf8Length } from "./text-size";
 import { BACKUP_KEY_PREFIX, MAX_RECORDS, contentKey } from "./task-storage";
@@ -31,14 +33,14 @@ export type ImportPlan =
   | { ok: true; update: (tasks: Task[]) => Task[]; summary: ImportSummary }
   | { ok: false; reason: PlanFailure };
 /** `categories` is set when the file carried a categories object; it is applied after the tasks, in the same mode. */
-export type ParsedTasks = { tasks: readonly Task[]; rejected: number; categories?: CategoriesState; specialDays?: SpecialDaysState; cycle?: CycleState };
+export type ParsedTasks = { tasks: readonly Task[]; rejected: number; categories?: CategoriesState; specialDays?: SpecialDaysState; cycle?: CycleState; finance?: FinanceStateV2 };
 export type ImportFailure = PlanFailure | "save-failed" | "safety-copy-failed" | "list-changed" | "auth-denied";
 /**
  * `categories` / `cycle` are only set when the file had them and the caller could apply them. `cycle` is the private
  * period tracker: it is applied last, and a failure there never undoes the tasks or the categories.
  */
 export type ImportOutcome =
-  | { ok: true; summary: ImportSummary; categories?: "applied" | "failed"; specialDays?: "applied" | "failed"; cycle?: "applied" | "failed"; cycleOnly?: true; specialDaysOnly?: true }
+  | { ok: true; summary: ImportSummary; categories?: "applied" | "failed"; specialDays?: "applied" | "failed"; cycle?: "applied" | "failed"; finance?: "applied" | "failed"; cycleOnly?: true; specialDaysOnly?: true; financeOnly?: true }
   | { ok: false; reason: ImportFailure };
 /** Where (and when) the safety copy taken before a replace is written. */
 export type SafetyCopyTarget = {
@@ -50,12 +52,15 @@ export type SafetyCopyTarget = {
   specialDays?: SpecialDaysState;
   /** The current tracker data, saved in the copy too (only when it holds any) so a restore can bring it back. */
   cycle?: CycleState;
+  /** The current finance ledger, saved in the copy too (only when it holds any) so a restore can bring it back. */
+  finance?: FinanceStateV2;
 };
 /** What `runImport` needs besides the task store: the safety-copy target and, optionally, how to apply categories and tracker data. */
 export type ImportTarget = SafetyCopyTarget & {
   importCategories?: (incoming: CategoriesState, mode: MergeMode) => Promise<{ ok: boolean }>;
   importSpecialDays?: (incoming: SpecialDaysState, mode: MergeMode) => Promise<{ ok: boolean }>;
   importCycle?: (incoming: CycleState, mode: MergeMode) => Promise<{ ok: boolean }>;
+  importFinance?: (incoming: FinanceStateV2, mode: MergeMode) => Promise<{ ok: boolean }>;
   /**
    * Asked once, before anything is read or written, when the import would write tracker data (the file has some and
    * `importCycle` is given). Resolves true when the user may go on (verified, or no check is needed); false or a
@@ -138,7 +143,9 @@ async function commitImport(
 
 /** Writes the list as a compact backup under a content-addressed recovery key (same scheme as loadTasks). */
 async function writeSafetyCopy(target: SafetyCopyTarget, tasks: readonly Task[]): Promise<boolean> {
-  const text = serializeBackup(tasks, target.now, { compact: true, categories: target.categories, specialDays: target.specialDays, cycle: target.cycle });
+  const text = serializeBackup(tasks, target.now, { compact: true, categories: target.categories, specialDays: target.specialDays, cycle: target.cycle, finance: target.finance });
+  // A copy that parseBackup would refuse as too large could not be restored: it must not count as a safety copy.
+  if (utf8Length(text) > MAX_BACKUP_BYTES) return false;
   try {
     await target.storage.setItem(contentKey(BACKUP_KEY_PREFIX, text), text);
     return true;
@@ -171,7 +178,9 @@ async function runReplace(mutate: ImportMutate, parsed: ParsedTasks, safety: Saf
  * next to an untouched tracker has nothing to protect.
  */
 function worthSafetyCopy(current: readonly Task[], parsed: ParsedTasks, safety: SafetyCopyTarget): boolean {
-  return current.length > 0 || (parsed.cycle !== undefined && safety.cycle !== undefined && hasCycleData(safety.cycle));
+  return current.length > 0
+    || (parsed.cycle !== undefined && safety.cycle !== undefined && hasCycleData(safety.cycle))
+    || (parsed.finance !== undefined && safety.finance !== undefined && hasFinanceData(safety.finance));
 }
 
 async function applyOptional<T>(
@@ -237,6 +246,32 @@ export async function runSpecialDaysOnlyImport(incoming: SpecialDaysState, mode:
   return { ok: false, reason: "save-failed" };
 }
 
+type FinanceOnlyTarget = SafetyCopyTarget & { importFinance: NonNullable<ImportTarget["importFinance"]> };
+
+/**
+ * A file or copy that holds an finance ledger and no task goes straight to the ledger: no task is read or written.
+ * A replace overwrites the ledger, so the current one is first saved as a compact backup (no tasks, only the ledger)
+ * under a backup key; a failed copy refuses the replace.
+ */
+export async function runFinanceOnlyImport(incoming: FinanceStateV2, mode: MergeMode, target: FinanceOnlyTarget): Promise<ImportOutcome> {
+  const currentFinance = target.finance;
+  if (mode === "replace" && currentFinance === undefined) return { ok: false, reason: "safety-copy-failed" };
+  if (mode === "replace" && currentFinance !== undefined && hasFinanceData(currentFinance)) {
+    const text = serializeBackup([], target.now, { compact: true, finance: currentFinance });
+    try {
+      await target.storage.setItem(contentKey(BACKUP_KEY_PREFIX, text), text);
+    } catch {
+      return { ok: false, reason: "safety-copy-failed" };
+    }
+  }
+  try {
+    if ((await target.importFinance(incoming, mode)).ok) return { ok: true, summary: NO_TASKS_SUMMARY, finance: "applied", financeOnly: true };
+  } catch {
+    // Reported as a failed save below.
+  }
+  return { ok: false, reason: "save-failed" };
+}
+
 async function authorized(authorize: (() => Promise<boolean>) | undefined): Promise<boolean> {
   if (authorize === undefined) return true;
   try {
@@ -261,22 +296,40 @@ export async function runImport(
   const { importCycle } = target;
   const incomingCycle = importCycle === undefined ? undefined : parsed.cycle;
   if (incomingCycle !== undefined && !(await authorized(target.authorize))) return { ok: false, reason: "auth-denied" };
+  const financeReplace = mode === "replace" && parsed.finance !== undefined && target.importFinance !== undefined;
+  if (financeReplace && target.finance === undefined) return { ok: false, reason: "safety-copy-failed" };
+  const noTaskFinanceReplace = financeReplace && parsed.tasks.length === 0;
+  if (noTaskFinanceReplace && target.finance !== undefined && hasFinanceData(target.finance)
+    && (incomingCycle !== undefined || (parsed.specialDays !== undefined && target.importSpecialDays !== undefined))) {
+    const text = serializeBackup([], target.now, { compact: true, finance: target.finance });
+    try { await target.storage.setItem(contentKey(BACKUP_KEY_PREFIX, text), text); }
+    catch { return { ok: false, reason: "safety-copy-failed" }; }
+  }
   if (incomingCycle !== undefined && importCycle !== undefined && parsed.tasks.length === 0) {
     const cycleOnly = await runCycleOnlyImport(incomingCycle, mode, { ...target, importCycle });
     if (!cycleOnly.ok) return cycleOnly;
     const withSpecialDays = await applyOptional(parsed.specialDays, target.importSpecialDays, mode);
-    return withSpecialDays === null ? cycleOnly : { ...cycleOnly, specialDays: withSpecialDays };
+    const withFinanceResult = await applyOptional(parsed.finance, target.importFinance, mode);
+    return { ...cycleOnly, ...(withSpecialDays === null ? {} : { specialDays: withSpecialDays }), ...(withFinanceResult === null ? {} : { finance: withFinanceResult }) };
   }
   if (parsed.tasks.length === 0 && parsed.specialDays !== undefined && target.importSpecialDays !== undefined) {
-    return runSpecialDaysOnlyImport(parsed.specialDays, mode, { ...target, importSpecialDays: target.importSpecialDays });
+    const specialOnly = await runSpecialDaysOnlyImport(parsed.specialDays, mode, { ...target, importSpecialDays: target.importSpecialDays });
+    if (!specialOnly.ok) return specialOnly;
+    const withFinanceResult = await applyOptional(parsed.finance, target.importFinance, mode);
+    return withFinanceResult === null ? specialOnly : { ...specialOnly, finance: withFinanceResult };
+  }
+  if (parsed.tasks.length === 0 && parsed.finance !== undefined && target.importFinance !== undefined) {
+    return runFinanceOnlyImport(parsed.finance, mode, { ...target, importFinance: target.importFinance });
   }
   const outcome = mode === "replace" ? await runReplace(mutate, parsed, target) : await commitImport(mutate, parsed, mode, null);
   if (!outcome.ok) return outcome;
   const categories = await applyOptional(parsed.categories, target.importCategories, mode);
   const specialDays = await applyOptional(parsed.specialDays, target.importSpecialDays, mode);
   const cycle = await applyOptional(parsed.cycle, importCycle, mode);
+  const finance = await applyOptional(parsed.finance, target.importFinance, mode);
   return {
     ...outcome, ...(categories === null ? {} : { categories }), ...(specialDays === null ? {} : { specialDays }), ...(cycle === null ? {} : { cycle }),
+    ...(finance === null ? {} : { finance }),
   };
 }
 
@@ -313,9 +366,9 @@ export function importErrorMessage(reason: ImportFailure): string {
  * `null` when exporting makes sense; otherwise why not (never report success for an empty list). A tracker with data
  * counts as something to export: a user who only tracks periods can still back up.
  */
-export function exportBlockedMessage(loading: boolean, taskCount: number, hasTrackerData = false): string | null {
+export function exportBlockedMessage(loading: boolean, taskCount: number, hasTrackerData = false, hasFinance = false): string | null {
   if (loading) return "Your tasks are still loading. Try again in a moment.";
-  return taskCount === 0 && !hasTrackerData ? "There are no tasks to export." : null;
+  return taskCount === 0 && !hasTrackerData && !hasFinance ? "There are no tasks to export." : null;
 }
 
 export function exportErrorMessage(reason: ExportFailure): string {
@@ -375,6 +428,14 @@ export function countItem(count: number, one: string, other: string): NoticeItem
 
 export function formatNotice(items: readonly NoticeItem[], t: (text: string) => string): string {
   return items.map(item => (item.count === undefined ? t(item.key) : `${item.count} ${t(item.key)}`)).join(", ");
+}
+
+/** Translation key (lib/i18n/expenses.ts) shown after an import whose finance ledger could not be saved. */
+export const FINANCE_NOT_RESTORED = "Finance data could not be restored";
+
+/** `parts` plus a note when the outcome says the file's finance ledger failed to apply; unchanged otherwise. */
+export function withFinanceNote(parts: readonly NoticeItem[], outcome: { finance?: "applied" | "failed" }): NoticeItem[] {
+  return outcome.finance === "failed" ? [...parts, { key: FINANCE_NOT_RESTORED }] : [...parts];
 }
 
 /** Translation key (lib/i18n/special-days.ts) shown after an import whose special days could not be saved. */

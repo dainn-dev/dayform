@@ -3,10 +3,13 @@ import { File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import type { CategoriesState } from "./categories";
+import type { FinanceStateV2 } from "./finance-model";
 import type { SpecialDaysState } from "./special-days";
 import type { CycleState } from "./cycle";
 import type { Task } from "./planner";
 import { MAX_BACKUP_BYTES, backupFileName, serializeBackup } from "./backup";
+import { checkBackupSize, checkBackupText } from "./backup-size";
+import { utf8Length } from "./text-size";
 
 /**
  * Expo adapter for backup export/import (not unit tested; the pure logic is in ./backup).
@@ -53,12 +56,16 @@ export function deleteStaleBackups(): void {
 
 function writeBackupFile(
   tasks: readonly Task[], categories: CategoriesState | undefined, cycle: CycleState | undefined, specialDays: SpecialDaysState | undefined,
+  finance: FinanceStateV2 | undefined,
 ): File | null {
   try {
     deleteStaleBackups();
     const file = new File(Paths.cache, backupFileName(new Date()));
+    const text = serializeBackup(tasks, new Date(), { categories, specialDays, cycle, finance });
+    // Never create a backup that the picker/parser will refuse on import.
+    if (utf8Length(text) > MAX_BACKUP_BYTES) return null;
     file.create({ overwrite: true });
-    file.write(serializeBackup(tasks, new Date(), { categories, specialDays, cycle }));
+    file.write(text);
     return file;
   } catch {
     return null;
@@ -86,9 +93,10 @@ export async function exportBackupFile(
   categories?: CategoriesState,
   cycle?: CycleState,
   specialDays?: SpecialDaysState,
+  finance?: FinanceStateV2,
 ): Promise<ExportResult> {
   if (Platform.OS === "web") return { ok: false, reason: "unsupported-platform" };
-  const file = writeBackupFile(tasks, categories, cycle, specialDays);
+  const file = writeBackupFile(tasks, categories, cycle, specialDays, finance);
   if (file === null) return { ok: false, reason: "write-failed" };
   if (!(await canShare())) return { ok: false, reason: "sharing-unavailable" };
   // The file is deliberately NOT deleted when the share call settles: the chosen app (mail, a drive) may read it
@@ -110,9 +118,11 @@ export async function exportBackupFile(
 async function readAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<PickResult> {
   const file = new File(asset.uri);
   try {
-    const size = asset.size ?? file.size;
-    if (size != null && size > MAX_BACKUP_BYTES) return { ok: false, reason: "too-large" };
-    return { ok: true, text: await file.text() };
+    const sizeCheck = checkBackupSize(asset.size, file.size, MAX_BACKUP_BYTES);
+    if (sizeCheck === "unknown") return { ok: false, reason: "read-failed" };
+    if (sizeCheck === "too-large") return { ok: false, reason: "too-large" };
+    const text = await file.text();
+    return checkBackupText(text, MAX_BACKUP_BYTES) === "too-large" ? { ok: false, reason: "too-large" } : { ok: true, text };
   } catch {
     return { ok: false, reason: "read-failed" };
   } finally {

@@ -1,5 +1,7 @@
 import { serializeBackup } from "./backup";
 import type { CategoriesState } from "./categories";
+import { hasFinanceData } from "./finance-merge";
+import type { FinanceStateV2 } from "./finance-model";
 import type { SpecialDaysState } from "./special-days";
 import { hasCycleData, type CycleState } from "./cycle";
 import { dateKey, fromKey, type Task } from "./planner";
@@ -128,18 +130,25 @@ export async function takeSnapshot(
   categories?: CategoriesState,
   cycle?: CycleState,
   specialDays?: SpecialDaysState,
+  finance?: FinanceStateV2,
 ): Promise<SnapshotResult> {
   if (Number.isNaN(now.getTime())) return { kind: "failed", reason: "invalid-date" };
-  // An empty list is not worth a snapshot (it could replace a good one with nothing), unless the tracker has data.
+  // An empty list is not worth a snapshot unless another local data set has content worth protecting.
   const hasSpecialDays = specialDays !== undefined && specialDays.items.length > 0;
-  if (tasks.length === 0 && !(cycle !== undefined && hasCycleData(cycle)) && !hasSpecialDays) return { kind: "skipped", reason: "empty" };
+  const hasFinance = finance !== undefined && hasFinanceData(finance);
+  if (tasks.length === 0 && !(cycle !== undefined && hasCycleData(cycle)) && !hasSpecialDays && !hasFinance) return { kind: "skipped", reason: "empty" };
   const keys = await listKeys(storage);
   if (keys === null) return { kind: "failed", reason: "list-failed" };
   const today = dateKey(now);
   if (!shouldSnapshot(keys, today)) return { kind: "skipped", reason: "not-due" };
 
   if (tasks.length * MIN_TASK_JSON_BYTES > MAX_SNAPSHOT_BYTES) return { kind: "skipped", reason: "too-large" };
-  const text = serializeBackup(tasks, now, { compact: true, categories, specialDays, cycle });
+  let text = serializeBackup(tasks, now, { compact: true, categories, specialDays, cycle, finance });
+  // A big finance ledger must never stop the task snapshot: it is left out of the copy (backups still carry it).
+  if (utf8Length(text) > MAX_SNAPSHOT_BYTES && hasFinance) {
+    if (tasks.length === 0 && !(cycle !== undefined && hasCycleData(cycle)) && !hasSpecialDays) return { kind: "skipped", reason: "too-large" };
+    text = serializeBackup(tasks, now, { compact: true, categories, specialDays, cycle });
+  }
   if (utf8Length(text) > MAX_SNAPSHOT_BYTES) return { kind: "skipped", reason: "too-large" };
   const key = snapshotKey(today);
   try {
@@ -159,6 +168,8 @@ export type SnapshotInput = {
   specialDays?: SpecialDaysState;
   /** Left out until the tracker was read safely (the defaults must never stand in for it). */
   cycle?: CycleState;
+  /** Left out until the finance ledger was read safely (the empty ledger must never stand in for it). */
+  finance?: FinanceStateV2;
 };
 export type SnapshotRunner = {
   /** `null` when nothing was attempted (not trustworthy, already running, or disposed). */
@@ -183,7 +194,7 @@ export function createSnapshotRunner(options: {
       if (!input.canSnapshot) return null;
       running = true;
       try {
-        const result = await takeSnapshot(options.storage, input.tasks, options.now(), input.categories, input.cycle, input.specialDays);
+        const result = await takeSnapshot(options.storage, input.tasks, options.now(), input.categories, input.cycle, input.specialDays, input.finance);
         options.onResult?.(result);
         return result;
       } finally {

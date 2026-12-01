@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptProposal, createProposal, EXPENSE_PROPOSAL_TTL_MS, type ExpenseProposal, type ExpenseProposalResult } from "../../lib/assistant-expense";
 import { generateExpenseId, type ExpensesState } from "../../lib/expenses";
-import { useExpenses } from "../../lib/expenses-context";
+import { expenseToTransaction, expensesView } from "../../lib/finance-expense-adapter";
+import { useFinance } from "../../lib/finance-context";
 import { useLanguage } from "../../lib/language";
 import { formatMoney } from "../../lib/money";
 import { useSettings } from "../../lib/settings-context";
@@ -18,7 +19,7 @@ export type ExpensePropose = Exclude<ExpenseProposalResult, { kind: "proposal" }
  * only after a yes. One proposal at a time; it expires, and an expired or replaced one can never be written.
  */
 export function useAssistantExpense() {
-  const expenses = useExpenses();
+  const finance = useFinance();
   const { settings } = useSettings();
   const { locale, t } = useLanguage();
   const [pending, setPending] = useState<PendingExpense | null>(null);
@@ -37,7 +38,7 @@ export function useAssistantExpense() {
   }, [pending, hold]);
 
   const propose = useCallback((text: string): ExpensePropose => {
-    const state: ExpensesState = { items: [...expenses.items], categories: [...expenses.categories] };
+    const state: ExpensesState = expensesView(finance.state);
     const currency = settings.expenses.currency;
     const result = createProposal(text, { currency, now: new Date(), state }, { newId: generateExpenseId, at: Date.now() });
     if (result.kind !== "proposal") return result;
@@ -47,7 +48,7 @@ export function useAssistantExpense() {
     const proposal: PendingExpense = { ...result.proposal, parts: [formatMoney(result.proposal.amount, currency, locale), category, day] };
     hold(proposal);
     return { kind: "proposal", proposal };
-  }, [expenses.items, expenses.categories, settings.expenses.currency, locale, t, hold]);
+  }, [finance.state, settings.expenses.currency, locale, t, hold]);
 
   /** Resolves true only when the expense was saved. A "no", an expired proposal or a refused write resolve false. */
   const answer = useCallback(async (yes: boolean): Promise<boolean> => {
@@ -56,8 +57,10 @@ export function useAssistantExpense() {
     if (!yes || current === null) return false;
     const expense = acceptProposal(current, Date.now(), new Date().toISOString());
     if (expense === null) return false;
-    return (await expenses.add(expense)).ok;
-  }, [expenses, hold]);
+    const activeAccounts = finance.accounts.filter(account => !account.archived);
+    const accountId = activeAccounts.length === 1 ? activeAccounts[0].id : null;
+    return (await finance.addTransaction(expenseToTransaction(expense, accountId), { allowUnassigned: accountId === null })).ok;
+  }, [finance, hold]);
 
   const cancel = useCallback(() => hold(null), [hold]);
 
