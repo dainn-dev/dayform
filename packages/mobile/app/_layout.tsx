@@ -9,6 +9,7 @@ import { RemindersBridge } from "../components/RemindersBridge";
 import { SeriesExtender } from "../components/SeriesExtender";
 import { PlanWeekAuto } from "../components/plans/PlanWeekAuto";
 import { SnapshotScheduler } from "../components/SnapshotScheduler";
+import { PlanPrefixMigrator } from "../components/PlanPrefixMigrator";
 import { UndoBar } from "../components/UndoBar";
 import { FocusOverlay } from "../components/focus/FocusOverlay";
 import { QuickAddHost } from "../components/quickadd/QuickAddHost";
@@ -115,6 +116,7 @@ export default function RootLayout() {
                     <NotificationActions />
                     <SeriesExtender />
                     <PlanWeekAuto />
+                    <PlanPrefixMigrator />
                     <XpSettler />
                     <SnapshotScheduler />
                     <WidgetBridge />

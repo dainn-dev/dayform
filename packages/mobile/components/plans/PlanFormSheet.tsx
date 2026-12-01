@@ -8,6 +8,7 @@ import { readApiKey } from "../../lib/ai-key-expo";
 import { useLanguage } from "../../lib/language";
 import { addDays, dateKey } from "../../lib/planner";
 import { generatePlan, type GeneratedPlan, type PlanProgress, type PlanRequest } from "../../lib/plan-generate";
+import { planPrefix } from "../../lib/plan-prefix";
 import { planTasks, studyDate } from "../../lib/plan-schedule";
 import { usePlans } from "../../lib/plans-context";
 import { useSettings } from "../../lib/settings-context";
@@ -118,7 +119,8 @@ export function PlanFormSheet({ visible, onClose }: Props) {
     const id = planId;
     const today = addDays(dateKey(new Date()), 1);
     const milestones = draft.milestones.map((milestone, index) => ({ id: `m_${String(index).padStart(8, "0")}`, days: milestone.days }));
-    const createdTasks = planTasks({ planId: id, category, startDate: today, weekdays, preferredStart: settings.defaults.startFixed, nowIso: new Date().toISOString(), milestones, existing: tasks });
+    const prefix = planPrefix(title.trim(), plans.items.flatMap(item => (item.prefix ? [item.prefix] : [])));
+    const createdTasks = planTasks({ planId: id, prefix, category, startDate: today, weekdays, preferredStart: settings.defaults.startFixed, nowIso: new Date().toISOString(), milestones, existing: tasks });
     const expectedTasks = draft.milestones.reduce((sum, milestone) => sum + milestone.days.reduce((sub, day) => sub + day.tasks.length, 0), 0);
     if (createdTasks.length !== expectedTasks) { setError(t("There is not enough free time to schedule every plan task. Adjust your calendar and try again.")); setSaving(false); return; }
     const milestoneDates = draft.milestones.map((_, index) => createdTasks.filter(task => task.id.startsWith(`plan-${id}-${index}:`)).map(task => task.date!).sort());
@@ -129,7 +131,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
     });
     const plan = {
       id, title: title.trim(), ...(level.trim() ? { level: level.trim() } : {}), ...(draft.summary ? { summary: draft.summary } : {}), startDate: today,
-      endDate: createdTasks.map(task => task.date!).sort().at(-1) ?? today, minutesPerDay, weekdays, category, createdAt: new Date().toISOString(),
+      endDate: createdTasks.map(task => task.date!).sort().at(-1) ?? today, minutesPerDay, weekdays, prefix, category, createdAt: new Date().toISOString(),
       phases,
       milestones: draft.milestones.map((milestone, index) => {
         const dates = milestoneDates[index];
@@ -141,7 +143,7 @@ export function PlanFormSheet({ visible, onClose }: Props) {
       }),
     };
     const wrote = await mutate(current => {
-      const scheduled = planTasks({ planId: id, category, startDate: today, weekdays, preferredStart: settings.defaults.startFixed, nowIso: plan.createdAt, milestones, existing: current });
+      const scheduled = planTasks({ planId: id, prefix, category, startDate: today, weekdays, preferredStart: settings.defaults.startFixed, nowIso: plan.createdAt, milestones, existing: current });
       if (scheduled.length !== expectedTasks) throw new Error("schedule-full");
       const ids = new Set(current.map(task => task.id));
       return [...current, ...scheduled.filter(task => !ids.has(task.id))];
