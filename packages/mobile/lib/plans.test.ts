@@ -58,6 +58,20 @@ describe("plan scheduling", () => {
     expect(result[0].start).toBe("09:15");
   });
 
+  test("puts the plan's prefix in front of every task title", () => {
+    const tasks = planTasks({
+      planId: "p_aaaaaaaa", prefix: "HD", category: "Focus", startDate: "2026-12-01", weekdays: [2], preferredStart: "09:00", nowIso: "2026-11-30T00:00:00.000Z", existing: [],
+      milestones: [{ id: "m_aaaaaaaa", days: [{ day: 1, tasks: [{ title: "Cài Docker", minutes: 30, expected: "Done" }] }] }],
+    });
+    expect(tasks[0].title).toBe("HD: Cài Docker");
+  });
+
+  test("keeps a plan's prefix when stored and reads older plans without one", () => {
+    const text = JSON.stringify({ items: [{ ...plan, prefix: "HD" }, { ...plan, id: "p_bbbbbbbb" }] });
+    const items = parsePlansText(text).state.items;
+    expect(items.map(item => item.prefix)).toEqual(["HD", undefined]);
+  });
+
   test("maps numbered study days to selected weekdays and avoids overlaps", () => {
     const tasks = planTasks({
       planId: "p_aaaaaaaa", category: "Focus", startDate: "2026-12-01", weekdays: [1, 3], preferredStart: "09:00", nowIso: "2026-11-30T00:00:00.000Z",

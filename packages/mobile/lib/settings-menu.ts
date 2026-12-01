@@ -164,6 +164,11 @@ function sshSummary(count: number, t: Translate): string {
   return count === 1 ? t("1 server") : fillPlaceholders(t("{count} servers"), { count: String(count) });
 }
 
+function planSummary(count: number, t: Translate): string {
+  if (count === 0) return t("No plans yet");
+  return count === 1 ? t("1 plan") : fillPlaceholders(t("{count} plans"), { count: String(count) });
+}
+
 function calendarSummary({ settings: { calendar }, timeFormat, t }: MenuInputs): string {
   const window = `${hourLabel(calendar.dayStart / MINUTES_PER_HOUR, timeFormat)} – ${hourLabel(calendar.dayEnd / MINUTES_PER_HOUR, timeFormat)}`;
   return join([window, t(WEEK_START_LABELS[calendar.weekStart])]);
@@ -197,7 +202,7 @@ const SUMMARIES: Record<MenuRowId, (inputs: MenuInputs) => string> = {
   calendar: calendarSummary,
   // The page holds the categories, the special days and the habit hints.
   categories: ({ categoryCount, specialDayCount, t }) => join([categorySummary(categoryCount, t), specialDaySummary(specialDayCount, t)]),
-  plans: ({ planCount, t }) => planCount === 0 ? t("No plans yet") : planCount === 1 ? t("1 plan") : fillPlaceholders(t("{count} plans"), { count: String(planCount) }),
+  plans: ({ planCount, t }) => planSummary(planCount, t),
   expenses: ({ settings, t }) => join([t("Local record of what you spend"), settings.expenses.currency]),
   notifications: notificationsSummary,
   widget: ({ settings, t }) => join([t(settings.widget.showTitles ? "Titles shown" : "Titles hidden"), petSummary(settings.pet.kind, settings.pet.walks, t)]),

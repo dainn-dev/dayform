@@ -9,7 +9,6 @@ import { useGoals } from "../../lib/goals-context";
 import { useLanguage } from "../../lib/language";
 import type { DateRange, Stats } from "../../lib/stats";
 import { Surface } from "../ui/Surface";
-import { PlanFormSheet } from "../plans/PlanFormSheet";
 import { router } from "expo-router";
 import { Button } from "../ui/Button";
 
@@ -27,7 +26,6 @@ export function GoalsCard({ stats, range }: Props) {
   const { items, locked } = useGoals();
   const { label } = useCategories();
   const [editing, setEditing] = useState(false);
-  const [planning, setPlanning] = useState(false);
   const progress = useMemo(() => goalsProgress(items, stats, range), [items, stats, range]);
   return <Surface style={s.card}>
     <View style={s.header}>
@@ -47,9 +45,7 @@ export function GoalsCard({ stats, range }: Props) {
         <View style={s.track}><View style={[s.fill, reached && s.fillReached, { width: `${ratio * 100}%` }]} /></View>
       </View>)}
     {locked && <Text style={s.error}>{t("Goals could not be loaded, so they cannot be changed now. Try reopening the app.")}</Text>}
-    <Button label={t("Build a plan")} onPress={() => setPlanning(true)} style={s.row} />
     <Button label={t("My study plans")} variant="secondary" onPress={() => router.push("/plans")} style={s.row} />
-    {planning && <PlanFormSheet visible onClose={() => setPlanning(false)} />}
     {editing && <GoalSheet onClose={() => setEditing(false)} />}
   </Surface>;
 }

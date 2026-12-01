@@ -1,8 +1,9 @@
 import { addDays, fromKey, minutes, overlaps, type Task } from "./planner";
 import type { PlanDayDraft } from "./plan-schema";
+import { prefixedTitle } from "./plan-prefix";
 
 export type PlanScheduleInput = {
-  planId: string; category: string; startDate: string; weekdays: number[]; preferredStart: string; nowIso: string;
+  planId: string; prefix?: string; category: string; startDate: string; weekdays: number[]; preferredStart: string; nowIso: string;
   milestones: { id: string; days: PlanDayDraft[] }[]; existing: readonly Task[];
 };
 
@@ -38,7 +39,7 @@ export function planTasks(input: PlanScheduleInput): Task[] {
         const start = freeStart(date, draft.minutes, input.preferredStart, [...input.existing, ...tasks]);
         if (!start) continue;
         tasks.push({
-          id: `plan-${input.planId}-${milestoneIndex}:${date}:${taskIndex}`, title: draft.title, date, start,
+          id: `plan-${input.planId}-${milestoneIndex}:${date}:${taskIndex}`, title: prefixedTitle(input.prefix, draft.title), date, start,
           duration: draft.minutes, status: "todo", category: input.category, notes: `Expected result: ${draft.expected}`,
           createdAt: input.nowIso, ...(draft.steps?.length ? { checklist: draft.steps.map(text => ({ text, done: false })) } : {}),
         });

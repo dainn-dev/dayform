@@ -25,7 +25,7 @@ function inputs(patch: DeepPartial<Settings> = {}, extra: Partial<MenuInputs> = 
     categoryName: id => id,
     specialDayCount: 0,
     sshHostCount: 0,
-  planCount: 0,
+    planCount: 0,
     version: "1.2.1",
     updateLine: null,
     cycle: { ready: true, enabled: false, lockEnabled: false },
@@ -177,6 +177,14 @@ describe("summaries", () => {
     expect(say("plans", {}, { planCount: 4 })).toBe("4 plans");
     expect(say("categories", {}, { categoryCount: 1, specialDayCount: 1 })).toBe("1 category · 1 special day");
     expect(say("categories", {}, { categoryCount: 0, specialDayCount: 12 })).toBe("0 categories · 12 special days");
+  });
+
+  test("plans counts the saved study plans, with singular and empty forms", () => {
+    expect(say("plans", {}, { planCount: 0 })).toBe("No plans yet");
+    expect(say("plans", {}, { planCount: 1 })).toBe("1 plan");
+    expect(say("plans", {}, { planCount: 4 })).toBe("4 plans");
+    expect(findPage("plans")?.id).toBe("plans");
+    expect(rowHref("plans", inputs())).toBe("/plans");
   });
 
   test("notifications list quiet hours and the morning summary", () => {

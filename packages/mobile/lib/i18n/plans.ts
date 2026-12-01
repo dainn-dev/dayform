@@ -1,4 +1,6 @@
 export const vi: Record<string, string> = {
+  "Study plans": "Lộ trình", "No plans yet": "Chưa có lộ trình", "1 plan": "1 lộ trình", "{count} plans": "{count} lộ trình",
+  "Saved plans: {count}": "Lộ trình đã lưu: {count}", "Plans are loading or cannot be changed right now.": "Lộ trình đang tải hoặc hiện không thể thay đổi.",
   "Build a plan": "Lên lộ trình", "AI STUDY PLAN": "LỘ TRÌNH AI", "Review your plan": "Xem lại lộ trình", "Close plan": "Đóng lộ trình",
   "Enter a goal name.": "Nhập tên mục tiêu.", "Choose at least one study day.": "Chọn ít nhất một ngày học.",
   "What do you want to achieve?": "Bạn muốn đạt được điều gì?", "IELTS 7.0, learn DevOps...": "IELTS 7.0, học DevOps...",
@@ -18,7 +20,7 @@ export const vi: Record<string, string> = {
   "{count} tasks ready": "đã có {count} việc", "{count} study days": "{count} buổi học",
   "day {done} of {total}": "đã xong {done}/{total} buổi", "Just planned": "Vừa lập xong",
   "Stopped at: {step}": "Dừng ở bước: {step}.",
-  "Study plans": "Lộ trình học", "My study plans": "Lộ trình của tôi", "No plans yet": "Chưa có lộ trình", "1 plan": "1 lộ trình", "{count} plans": "{count} lộ trình",
+  "My study plans": "Lộ trình của tôi",
   "You have reached the maximum number of plans.": "Bạn đã đạt số lộ trình tối đa.",
   "How tasks are made": "Cách tạo công việc", "Week by week": "Từng tuần", "All at once": "Tất cả một lần",
   "Only the outline is made now. Each week's tasks are made when the week comes, from how the week before went.": "Bây giờ chỉ lập khung lộ trình. Công việc của mỗi tuần được tạo khi tuần đó đến, dựa trên kết quả tuần trước.",

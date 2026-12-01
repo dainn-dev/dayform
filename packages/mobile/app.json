@@ -3,7 +3,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.dayform.hpxhrm5k",
-      "versionCode": 102,
+      "versionCode": 103,
       "allowBackup": true,
       "intentFilters": [
         {
@@ -49,7 +49,7 @@
     },
     "name": "Dayform",
     "slug": "dayform",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },

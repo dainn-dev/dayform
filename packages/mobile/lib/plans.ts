@@ -13,7 +13,7 @@ export type PlanWeek = { start: string; createdAt: string; tasks: number; prevDo
 export const MAX_PLAN_WEEKS = 60;
 export type Plan = {
   id: string; title: string; level?: string; summary?: string; startDate: string; endDate: string; minutesPerDay: number;
-  weekdays: number[]; category: Category; createdAt: string; phases?: PlanPhase[]; milestones: PlanMilestone[];
+  weekdays: number[]; prefix?: string; category: Category; createdAt: string; phases?: PlanPhase[]; milestones: PlanMilestone[];
   weekly?: boolean; auto?: boolean; weeks?: PlanWeek[];
 };
 export type PlansState = { items: Plan[] };
@@ -25,7 +25,7 @@ const planSchema = z.object({
   id: z.string().regex(ID_PATTERN), title: z.string().min(1).max(120), level: z.string().max(120).optional(), summary: z.string().max(500).optional(),
   startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
   minutesPerDay: z.number().int().min(15).max(480), weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-  category: z.string().min(1).max(40), createdAt: z.string().min(1).max(40),
+  prefix: z.string().min(1).max(8).optional(), category: z.string().min(1).max(40), createdAt: z.string().min(1).max(40),
   phases: z.array(z.object({
     id: z.string().regex(PHASE_PATTERN), title: z.string().min(1).max(120), outcome: z.string().min(1).max(300),
     startDate: z.string().regex(DATE_PATTERN), endDate: z.string().regex(DATE_PATTERN),
@@ -59,6 +59,12 @@ export function addPlan(state: PlansState, plan: Plan): PlanResult {
   if (existing) return { ok: true, state, id: existing.id };
   if (state.items.length >= MAX_PLANS) return { ok: false, reason: "limit" };
   return { ok: true, state: { items: [...state.items, plan] }, id: plan.id };
+}
+
+export function replacePlans(state: PlansState, items: readonly Plan[]): PlanResult {
+  const next = [...items];
+  const unchanged = next.length === state.items.length && next.every((plan, index) => plan === state.items[index]);
+  return { ok: true, state: unchanged ? state : { items: next } };
 }
 
 export function removePlan(state: PlansState, id: string): PlanResult {
