@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { deleteStaleBackups } from "../lib/backup-expo";
+import { deleteStaleFinanceCsv } from "../lib/finance-csv-expo";
 import { snapshotStatus } from "../lib/snapshot-status";
 import { useCategories } from "../lib/categories-context";
 import { useCycle } from "../lib/cycle-context";
+import { useFinance } from "../lib/finance-context";
 import { useSpecialDays } from "../lib/special-days-context";
 import { createSnapshotRunner, type SnapshotInput, type SnapshotRunner } from "../lib/snapshots";
 import { useTasks } from "../lib/tasks-context";
@@ -31,12 +33,15 @@ export function SnapshotScheduler(): null {
   const cycle = cycleReady && !cycleLocked ? cycleState : undefined;
   // Same for the special days: left out until they were read safely.
   const specialDays = useMemo(() => (specialReady && !specialLocked ? { items: [...specialItems] } : undefined), [specialReady, specialLocked, specialItems]);
-  const latest = useRef<SnapshotInput>({ tasks, canSnapshot, categories, specialDays, cycle });
+  const { state: financeState, ready: financeReady, locked: financeLocked } = useFinance();
+  // Same for the finance ledger: left out until it was read safely.
+  const finance = financeReady && !financeLocked ? financeState : undefined;
+  const latest = useRef<SnapshotInput>({ tasks, canSnapshot, categories, specialDays, cycle, finance });
   const runner = useRef<SnapshotRunner | null>(null);
 
   useLayoutEffect(() => {
-    latest.current = { tasks, canSnapshot, categories, specialDays, cycle };
-  }, [tasks, canSnapshot, categories, specialDays, cycle]);
+    latest.current = { tasks, canSnapshot, categories, specialDays, cycle, finance };
+  }, [tasks, canSnapshot, categories, specialDays, cycle, finance]);
 
   // Mount-only: the runner and the foreground subscription stay stable across task changes.
   useEffect(() => {
@@ -60,7 +65,7 @@ export function SnapshotScheduler(): null {
 
   // An exported backup stays in the cache after sharing (the receiving app may read it lazily); this removes the
   // ones earlier runs left behind, so a file with tracker data does not outlive the next app start.
-  useEffect(() => { deleteStaleBackups(); }, []);
+  useEffect(() => { deleteStaleBackups(); deleteStaleFinanceCsv(); }, []);
 
   useEffect(() => {
     if (!canSnapshot) return undefined;

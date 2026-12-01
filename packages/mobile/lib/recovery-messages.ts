@@ -4,6 +4,7 @@ import {
   withCategoriesNote,
   withSpecialDaysNote,
   withCycleNote,
+  withFinanceNote,
   type ImportFailure,
   type ImportSummary,
   type NoticeItem,
@@ -68,6 +69,8 @@ export const REPLACE_PERSONAL_DATA_QUESTION = "Replace all your current personal
 export const PERSONAL_DATA_RESTORED = "Personal data restored";
 /** Translation key (lib/i18n/special-days.ts): a restore or import that held special days and no task. */
 export const SPECIAL_DAYS_RESTORED = "Special days restored";
+/** Translation key (lib/i18n/expenses.ts): a restore or import that held finance data and no task. */
+export const FINANCE_RESTORED = "Finance data restored";
 
 /** Translation key: the question before a replace restore of a copy that holds tasks and tracker data. */
 export const REPLACE_TASKS_AND_PERSONAL_QUESTION = "Replace all your current tasks and personal data with this copy?";
@@ -123,13 +126,14 @@ export function restoreErrorMessage(reason: RestoreFailure): string {
 export function restoredNotice(
   summary: ImportSummary,
   categories?: "applied" | "failed",
-  extras: { cycle?: "applied" | "failed"; specialDays?: "applied" | "failed"; cycleOnly?: boolean; specialDaysOnly?: boolean } = {},
+  extras: { cycle?: "applied" | "failed"; specialDays?: "applied" | "failed"; finance?: "applied" | "failed"; cycleOnly?: boolean; specialDaysOnly?: boolean; financeOnly?: boolean } = {},
 ): RecoveryNotice {
-  if (extras.cycleOnly === true) return { tone: "success", parts: [{ key: PERSONAL_DATA_RESTORED }] };
-  if (extras.specialDaysOnly === true) return { tone: "success", parts: [{ key: SPECIAL_DAYS_RESTORED }] };
+  if (extras.cycleOnly === true) return { tone: "success", parts: withFinanceNote([{ key: PERSONAL_DATA_RESTORED }], extras) };
+  if (extras.specialDaysOnly === true) return { tone: "success", parts: withFinanceNote([{ key: SPECIAL_DAYS_RESTORED }], extras) };
+  if (extras.financeOnly === true) return { tone: "success", parts: [{ key: FINANCE_RESTORED }] };
   const parts = [countItem(summary.added + summary.updated, "task restored", "tasks restored")];
   if (summary.skipped > 0) parts.push(countItem(summary.skipped, "task skipped", "tasks skipped"));
-  return { tone: "success", parts: withCycleNote(withSpecialDaysNote(withCategoriesNote(parts, { categories }), extras), extras) };
+  return { tone: "success", parts: withFinanceNote(withCycleNote(withSpecialDaysNote(withCategoriesNote(parts, { categories }), extras), extras), extras) };
 }
 
 export function deleteNotice(results: readonly DeleteResult[]): RecoveryNotice {

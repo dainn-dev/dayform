@@ -38,7 +38,10 @@ import { useAiChat } from "./use-ai-chat";
 import { useAssistantAdd } from "./use-assistant-add";
 import { useAssistantExpense } from "./use-assistant-expense";
 import { answerExpenseQuery, expenseInputNeedsStore, expenseQuestion } from "../../lib/expense-intent";
-import { useExpenses } from "../../lib/expenses-context";
+import { isFinanceQuestion } from "../../lib/finance-intent";
+import { routeFinanceLocally } from "../../lib/finance-routing";
+import { expensesView } from "../../lib/finance-expense-adapter";
+import { useFinance } from "../../lib/finance-context";
 import { formatMoney } from "../../lib/money";
 import { AssistantFigure } from "./AssistantFigure";
 import { PlanFormSheet } from "../plans/PlanFormSheet";
@@ -107,7 +110,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   // Adding a task by talking, when the AI chat is off: understood on the device, read out, written after a yes.
   const add = useAssistantAdd();
   const expense = useAssistantExpense();
-  const expenseState = useExpenses();
+  const expenseState = useFinance();
   const { settings: expenseSettings } = useSettings();
   const { openQuickAdd } = useQuickAdd();
   const finishAdd = async (yes: boolean) => {
@@ -133,6 +136,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   const routeExpense = (text: string, inChat: boolean): boolean => {
     const now = new Date();
     const ledgerReady = expenseState.ready && !expenseState.locked;
+    const legacyExpenses = expensesView(expenseState.state);
     const reply = (line: Line) => {
       if (inChat) chat.addLocalExchange(text, fill(t(line.text), line.vars));
       else {
@@ -141,12 +145,23 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
         dispatch({ type: "questionChosen" });
       }
     };
+    // Income, balances and budgets are answered on the device too; unsupported finance questions are never sent to the AI provider.
+    if (isFinanceQuestion(text, expenseState.state)) {
+      if (!ledgerReady) { reply(LINES.expenseNotReady); return true; }
+      expense.cancel();
+      const result = routeFinanceLocally(text, expenseState.state, now, expenseSettings.expenses.currency, language === "vi" ? "vi-VN" : "en-US");
+      if (result.kind === "answer") {
+        const vars = Object.fromEntries(Object.entries(result.vars).map(([name, value]) => [name, name === "category" ? t(value) : value]));
+        reply({ text: result.key, vars });
+      } else reply(LINES.expenseCannotAnswer);
+      return true;
+    }
     // Expense data never goes to the AI provider, even while the ledger cannot be read: say so instead of answering from nothing.
     if (!ledgerReady && expenseInputNeedsStore(text, { currency: expenseSettings.expenses.currency, now, state: { items: [], categories: [] } })) {
       reply(LINES.expenseNotReady);
       return true;
     }
-    const query = answerExpenseQuery(text, { items: [...expenseState.items], categories: [...expenseState.categories] }, now, expenseSettings.expenses.currency);
+    const query = answerExpenseQuery(text, legacyExpenses, now, expenseSettings.expenses.currency);
     if (query !== null) {
       expense.cancel();
       const amount = formatMoney(query.amount, query.currency, language === "vi" ? "vi-VN" : "en-US");
@@ -384,7 +399,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
     if (xp.lastEvents === seenEvents.current) return;
     seenEvents.current = xp.lastEvents;
     pendingNotice.current = noticeFor(xp.lastEvents, xp.style);
-  }, [xp.lastEvents]);
+  }, [xp.lastEvents, xp.style]);
   useEffect(() => {
     const notice = pendingNotice.current;
     if (!notice || machine.state !== "idle" || chatOpen) return;

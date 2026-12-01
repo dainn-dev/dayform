@@ -1,6 +1,7 @@
 import { MAX_BACKUP_BYTES, parseBackup, type BackupFailure, type MergeMode } from "./backup";
 import { runImport, type ImportMutate, type ImportOutcome, type ImportSummary, type ImportTarget } from "./backup-flow";
 import type { CategoriesState } from "./categories";
+import type { FinanceStateV2 } from "./finance-model";
 import type { SpecialDaysState } from "./special-days";
 import { parseCycleText, type CycleState } from "./cycle";
 import { CYCLE_CORRUPT_PREFIX } from "./cycle-store";
@@ -48,7 +49,7 @@ export type PreviewFailure =
   | "copy-too-large";
 /** A `cycle` copy previews as zero tasks plus the tracker data it holds. */
 export type PreviewResult =
-  | { ok: true; tasks: Task[]; rejected: number; categories?: CategoriesState; specialDays?: SpecialDaysState; cycle?: CycleState }
+  | { ok: true; tasks: Task[]; rejected: number; categories?: CategoriesState; specialDays?: SpecialDaysState; cycle?: CycleState; finance?: FinanceStateV2 }
   | { ok: false; reason: PreviewFailure };
 export type DeleteOutcome = "deleted" | "refused" | "failed";
 export type DeleteResult = { key: string; outcome: DeleteOutcome };
@@ -152,6 +153,7 @@ export async function previewRecoveryItem(storage: RecoveryStorage, key: string)
     ...(parsed.categories === undefined ? {} : { categories: parsed.categories }),
     ...(parsed.specialDays === undefined ? {} : { specialDays: parsed.specialDays }),
     ...(parsed.cycle === undefined ? {} : { cycle: parsed.cycle }),
+    ...(parsed.finance === undefined ? {} : { finance: parsed.finance }),
   };
 }
 
@@ -187,7 +189,7 @@ export async function restoreRecoveryItem(
   key: string,
   mode: MergeMode,
   now: Date,
-  hooks: Pick<ImportTarget, "categories" | "importCategories" | "specialDays" | "importSpecialDays" | "cycle" | "importCycle" | "authorize"> = {},
+  hooks: Pick<ImportTarget, "categories" | "importCategories" | "specialDays" | "importSpecialDays" | "cycle" | "importCycle" | "finance" | "importFinance" | "authorize"> = {},
 ): Promise<RecoveryRestoreOutcome> {
   const preview = await previewRecoveryItem(storage, key);
   if (!preview.ok) return preview;

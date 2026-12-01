@@ -15,13 +15,16 @@ import {
   withCategoriesNote,
   withSpecialDaysNote,
   withCycleNote,
+  withFinanceNote,
 } from "../../lib/backup-flow";
 import { useCategories } from "../../lib/categories-context";
+import { hasFinanceData } from "../../lib/finance-merge";
+import { useFinance } from "../../lib/finance-context";
 import { useSpecialDays } from "../../lib/special-days-context";
 import { hasCycleData } from "../../lib/cycle";
 import { useCycle } from "../../lib/cycle-context";
 import { AUTH_DENIED_MESSAGE } from "../../lib/cycle-lock-guard";
-import { PERSONAL_DATA_RESTORED, SPECIAL_DAYS_RESTORED } from "../../lib/recovery-messages";
+import { FINANCE_RESTORED, PERSONAL_DATA_RESTORED, SPECIAL_DAYS_RESTORED } from "../../lib/recovery-messages";
 import { useTasks } from "../../lib/tasks-context";
 import { useCycleAuth } from "./use-cycle-auth";
 
@@ -52,14 +55,15 @@ const failure = (message: string): Notice => ({ tone: "error", parts: [{ key: me
 function importedNotice(
   imported: number,
   skipped: number,
-  extras: { categories?: "applied" | "failed"; specialDays?: "applied" | "failed"; cycle?: "applied" | "failed"; cycleOnly?: true; specialDaysOnly?: true },
+  extras: { categories?: "applied" | "failed"; specialDays?: "applied" | "failed"; cycle?: "applied" | "failed"; finance?: "applied" | "failed"; cycleOnly?: true; specialDaysOnly?: true; financeOnly?: true },
 ): Notice {
   // A file with the tracker alone changed no task.
-  if (extras.cycleOnly === true) return { tone: "success", parts: [{ key: PERSONAL_DATA_RESTORED }] };
-  if (extras.specialDaysOnly === true) return { tone: "success", parts: [{ key: SPECIAL_DAYS_RESTORED }] };
+  if (extras.cycleOnly === true) return { tone: "success", parts: withFinanceNote([{ key: PERSONAL_DATA_RESTORED }], extras) };
+  if (extras.specialDaysOnly === true) return { tone: "success", parts: withFinanceNote([{ key: SPECIAL_DAYS_RESTORED }], extras) };
+  if (extras.financeOnly === true) return { tone: "success", parts: [{ key: FINANCE_RESTORED }] };
   const parts = [countItem(imported, "task imported", "tasks imported")];
   if (skipped > 0) parts.push(countItem(skipped, "task skipped", "tasks skipped"));
-  return { tone: "success", parts: withCycleNote(withSpecialDaysNote(withCategoriesNote(parts, extras), extras), extras) };
+  return { tone: "success", parts: withFinanceNote(withCycleNote(withSpecialDaysNote(withCategoriesNote(parts, extras), extras), extras), extras) };
 }
 
 /** State machine behind BackupSection: export, pick + parse, preview, merge or confirmed replace. */
@@ -68,6 +72,9 @@ export function useBackupActions(): BackupActions {
   const { state: categoriesState, importState } = useCategories();
   const { items: specialItems, importState: importSpecialDays } = useSpecialDays();
   const specialDays = useMemo(() => ({ items: [...specialItems] }), [specialItems]);
+  const financeStore = useFinance();
+  // Until the ledger is read (or if it could not be) the empty one would stand in for it, so it is left out.
+  const finance = financeStore.ready && !financeStore.locked ? financeStore.state : undefined;
   const { state: cycleState, ready: cycleReady, locked: cycleLocked, importState: importCycle } = useCycle();
   // Until the tracker is read (or if it could not be) the defaults would stand in for it, so it is left out.
   const cycle = cycleReady && !cycleLocked ? cycleState : undefined;
@@ -79,7 +86,12 @@ export function useBackupActions(): BackupActions {
 
   const exportTasks = useCallback(async () => {
     setNotice(null);
-    const blocked = exportBlockedMessage(loading, tasks.length, includesHealthData);
+    // A file written while the ledger is unread or read-only would look complete and silently leave it out.
+    if (!financeStore.ready || financeStore.locked) {
+      setNotice(failure("Expenses could not be loaded, so they cannot be changed now. Try reopening the app."));
+      return;
+    }
+    const blocked = exportBlockedMessage(loading, tasks.length, includesHealthData, finance !== undefined && hasFinanceData(finance));
     if (blocked !== null) {
       setNotice(failure(blocked));
       return;
@@ -91,12 +103,12 @@ export function useBackupActions(): BackupActions {
         setNotice(failure(AUTH_DENIED_MESSAGE));
         return;
       }
-      const result = await exportBackupFile(tasks, categoriesState, cycle, specialDays);
+      const result = await exportBackupFile(tasks, categoriesState, cycle, specialDays, finance);
       setNotice(result.ok ? { tone: "success", parts: [{ key: "Backup exported" }] } : failure(exportErrorMessage(result.reason)));
     } finally {
       setBusy(false);
     }
-  }, [tasks, loading, categoriesState, cycle, specialDays, includesHealthData, authorize]);
+  }, [tasks, loading, categoriesState, cycle, specialDays, finance, financeStore.ready, financeStore.locked, includesHealthData, authorize]);
 
   const startImport = useCallback(async () => {
     setBusy(true);
@@ -119,11 +131,17 @@ export function useBackupActions(): BackupActions {
 
   const importWith = useCallback(async (mode: MergeMode) => {
     if (stage.kind === "idle") return;
+    // A file that carries finance must not change the tasks while the ledger cannot take its part of the import.
+    if (stage.parsed.finance !== undefined && (!financeStore.ready || financeStore.locked)) {
+      setStage(IDLE);
+      setNotice(failure("Expenses could not be loaded, so they cannot be changed now. Try reopening the app."));
+      return;
+    }
     setBusy(true);
     try {
       const outcome = await runImport(mutate, stage.parsed, mode, {
         storage: AsyncStorage, now: new Date(), categories: categoriesState, importCategories: importState, specialDays, importSpecialDays,
-        cycle, importCycle, authorize,
+        cycle, importCycle, finance, importFinance: financeStore.importState, authorize,
       });
       setStage(IDLE);
       if (!outcome.ok) setNotice(failure(importErrorMessage(outcome.reason)));
@@ -131,7 +149,7 @@ export function useBackupActions(): BackupActions {
     } finally {
       setBusy(false);
     }
-  }, [stage, mutate, categoriesState, importState, specialDays, importSpecialDays, cycle, importCycle, authorize]);
+  }, [stage, mutate, categoriesState, importState, specialDays, importSpecialDays, cycle, importCycle, finance, financeStore.importState, financeStore.ready, financeStore.locked, authorize]);
 
   const askToReplace = useCallback(() => {
     setStage(current => (current.kind === "preview" ? { kind: "confirm-replace", parsed: current.parsed } : current));
