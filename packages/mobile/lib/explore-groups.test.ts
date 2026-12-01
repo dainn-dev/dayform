@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildExploreSections, conflictIds, taskStats, type ExploreFilter } from "./explore-groups";
+import { buildExploreSections, conflictIds, startsDateGroup, taskStats, type ExploreFilter } from "./explore-groups";
 import { overlaps, type Task } from "./planner";
 
 let counter = 0;
@@ -85,6 +85,26 @@ describe("taskStats", () => {
 
   test("returns zeros when nothing is planned on those days", () => {
     expect(taskStats([task(), at("2026-05-11", "09:00", 30)], week)).toEqual({ todo: 0, scheduled: 0, done: 0 });
+  });
+});
+
+describe("startsDateGroup", () => {
+  test("starts the first visible scheduled date", () => {
+    expect(startsDateGroup(at("2026-05-04", "09:00", 30), undefined)).toBe(true);
+  });
+
+  test("does not repeat a consecutive date", () => {
+    const previous = at("2026-05-04", "09:00", 30);
+    expect(startsDateGroup(at("2026-05-04", "10:00", 30), previous)).toBe(false);
+  });
+
+  test("starts a new group when the visible date changes", () => {
+    const previous = at("2026-05-04", "09:00", 30);
+    expect(startsDateGroup(at("2026-05-05", "09:00", 30), previous)).toBe(true);
+  });
+
+  test("never labels a row without a date", () => {
+    expect(startsDateGroup(task(), undefined)).toBe(false);
   });
 });
 
