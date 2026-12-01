@@ -4,6 +4,11 @@ export type ExploreFilter = "all" | "active" | "done";
 export type TaskStats = { todo: number; scheduled: number; done: number };
 export type ExploreSections = { backlog: Task[]; scheduled: Task[] };
 
+/** True only when a visible scheduled row begins a new local-date group. */
+export function startsDateGroup(task: Task, previous: Task | undefined): boolean {
+  return task.date !== null && task.date !== previous?.date;
+}
+
 type Slot = { id: string; date: string; start: number; end: number };
 
 function toSlots(tasks: readonly Task[]): Slot[] {

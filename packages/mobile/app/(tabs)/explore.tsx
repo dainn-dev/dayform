@@ -13,7 +13,7 @@ import { filterTasks } from "../../lib/search";
 import { SearchBar } from "../../components/tasks/SearchBar";
 import { CategoryFilter } from "../../components/tasks/CategoryFilter";
 import { FilterDropdown } from "../../components/tasks/FilterDropdown";
-import { buildExploreSections, conflictIds, taskStats, type ExploreFilter } from "../../lib/explore-groups";
+import { buildExploreSections, conflictIds, startsDateGroup, taskStats, type ExploreFilter } from "../../lib/explore-groups";
 import { initialDays, nextDays, pageScheduled, pagingStep, shownScheduled } from "../../lib/explore-paging";
 import { EarlierTasksToggle, ShowNextDays } from "../../components/tasks/ScheduledControls";
 import { useHabitHints } from "../../components/habits/useHabitHints";
@@ -113,9 +113,10 @@ export default function TasksScreen() {
   const filterLabels: Record<ExploreFilter, string> = { all: t("All tasks"), active: t("Active"), done: t("Completed") };
   const statusOptions = FILTERS.map(value => ({ key: value, label: filterLabels[value] }));
 
-  const renderItem = ({ item, section }: { item: Task; section: ExploreSection }) => {
-    const dateLabel = section.key === "scheduled" && item.date
-      ? dateFormat.format(fromKey(item.date)).toUpperCase()
+  const renderItem = ({ item, index, section }: { item: Task; index: number; section: ExploreSection }) => {
+    const previous = index > 0 ? section.data[index - 1] : undefined;
+    const dateLabel = section.key === "scheduled" && startsDateGroup(item, previous)
+      ? dateFormat.format(fromKey(item.date!)).toUpperCase()
       : null;
     return <TaskRow task={item} conflict={conflicts.has(item.id)} dateLabel={dateLabel} backlog={section.key === "backlog"} highlight={query} onEdit={edit} onToggle={toggle} labelStyle={s.dateLabel} wrapStyle={s.cardWrap} />;
   };
