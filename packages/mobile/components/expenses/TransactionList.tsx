@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useThemedStyles, useTheme, type Theme } from "../../hooks/use-theme";
 import { useFinance } from "../../lib/finance-context";
 import type { FinanceTransaction } from "../../lib/finance-model";
+import { categoryLabelKey } from "../../lib/finance-display";
 import { activeFilterCount, filterSummary } from "../../lib/finance-filter-summary";
 import { queryTransactions, type FinanceTransactionQuery } from "../../lib/finance-query";
 import { transactionDisplay } from "../../lib/finance-view";
@@ -27,16 +28,16 @@ export function TransactionList({ month, currency, onEdit, header }: Props) {
   const effective = query.from?.slice(0, 7) === month.slice(0, 7) || query.to?.slice(0, 7) === month.slice(0, 7) ? query : initialQuery(month);
   const rows = useMemo(() => queryTransactions(finance.transactions, effective), [finance.transactions, effective]);
   const count = activeFilterCount(effective, month);
-  const summary = filterSummary(effective, month).map(item => item.kind === "type" ? t(TYPE_LABEL[item.value as keyof typeof TYPE_LABEL]) : item.kind === "sort" ? t(SORT_LABEL[item.value as keyof typeof SORT_LABEL]) : item.kind === "category" ? (finance.categories.find(category => category.id === item.value)?.name ?? t(item.value)) : item.value).join(" · ");
+  const summary = filterSummary(effective, month).map(item => item.kind === "type" ? t(TYPE_LABEL[item.value as keyof typeof TYPE_LABEL]) : item.kind === "sort" ? t(SORT_LABEL[item.value as keyof typeof SORT_LABEL]) : item.kind === "category" ? (finance.categories.find(category => category.id === item.value)?.name ?? t(categoryLabelKey(item.value))) : item.value).join(" · ");
   const renderItem = ({ item, index }: { item: FinanceTransaction; index: number }) => {
     const display = transactionDisplay(item); const label = item.note || item.merchant || t(item.type === "income" ? "Income" : "Expense"); const signed = display.sign < 0 ? "−" : "+";
     const dayHeader = index === 0 || rows[index - 1].date !== item.date;
-    return <View style={s.item}>{dayHeader && <AppText variant="subtitle">{dateLabel(item.date, locale, "")}</AppText>}<Surface style={s.card}><Pressable onPress={() => onEdit(item)} accessibilityRole="button" style={s.row}><View style={s.title}><AppText weight="bold" numberOfLines={1}>{label}</AppText><AppText variant="caption" tone="muted">{item.date}</AppText></View><AppText>{signed}{formatMoney(item.amount, currency, locale)}</AppText></Pressable></Surface></View>;
+    return <View style={s.item}>{dayHeader && <AppText variant="subtitle">{dateLabel(item.date, locale, "")}</AppText>}<Surface style={s.card}><Pressable onPress={() => onEdit(item)} accessibilityRole="button" style={s.row}><View style={s.title}><AppText weight="bold" numberOfLines={1}>{label}</AppText><AppText variant="caption" tone="muted" numberOfLines={1}>{finance.categories.find(category => category.id === item.categoryId)?.name ?? t(categoryLabelKey(item.categoryId ?? "other"))}</AppText></View><AppText>{signed}{formatMoney(item.amount, currency, locale)}</AppText></Pressable></Surface></View>;
   };
   return <><FlatList data={rows} keyExtractor={item => item.id} renderItem={renderItem} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
     ListHeaderComponent={<View style={s.header}>{header}
-      <View style={s.tools}><TextInput value={effective.text} onChangeText={text => setQuery({ ...effective, text })} placeholder={t("Search note or merchant")} placeholderTextColor={theme.colors.placeholder} style={s.search} returnKeyType="search" />
-        <Button label={count > 0 ? `${t("Filters")} (${count})` : t("Filters")} variant={count > 0 ? "primary" : "ghost"} onPress={() => setSheet(true)} />
+      <View style={s.tools}><TextInput value={effective.text} onChangeText={text => setQuery({ ...effective, text })} placeholder={t("Search transactions")} placeholderTextColor={theme.colors.placeholder} style={s.search} returnKeyType="search" />
+        <Button label={count > 0 ? `${t("Filters")} (${count})` : t("Filters")} icon="options-outline" variant={count > 0 ? "primary" : "secondary"} onPress={() => setSheet(true)} />
         <FinanceExportButton rows={rows} currency={currency} scope={`${effective.from ?? "…"} — ${effective.to ?? "…"}`} /></View>
       {summary !== "" && <AppText variant="caption" tone="muted" numberOfLines={2}>{summary}</AppText>}</View>}
     ListEmptyComponent={<Surface><AppText tone="muted">{t("No transactions match these filters.")}</AppText></Surface>} />
