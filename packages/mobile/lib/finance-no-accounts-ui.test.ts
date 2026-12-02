@@ -28,10 +28,12 @@ describe("Expenses UI has no account or transfer concept", () => {
     expect(content).toContain("SectionTabs");
     expect(content).not.toContain("SECTIONS.map(item => <Chip");
     expect(list).toContain("TransactionFilterSheet");
-    expect(content).toContain("FloatingAddButton");
+    expect(content).not.toContain("FloatingAddButton");
+    expect(list).toContain('icon="add"');
     expect(list).not.toContain("CategoryFilter");
     expect(list).not.toContain("<Button label={t(\"New transaction\")}");
-    expect(list).toContain("<FinanceExportButton");
+    expect(list).not.toContain("<FinanceExportButton");
+    expect(read("components/expenses/TransactionFilterSheet.tsx")).toContain("<FinanceExportButton");
     expect(read("components/expenses/FinanceOverview.tsx")).toContain("flexDirection: \"row\"");
   });
 

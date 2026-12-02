@@ -18,7 +18,6 @@ import { TransactionEditor } from "./TransactionEditor";
 import { TransactionList } from "./TransactionList";
 import { ReportsSection } from "./ReportsSection";
 import { PageHeader } from "../menu/PageHeader";
-import { FloatingAddButton } from "../menu/floating-action";
 import { AppText } from "../ui/AppText";
 import { Button } from "../ui/Button";
 import { SectionTabs } from "./SectionTabs";
@@ -54,7 +53,7 @@ export function ExpensesContent() {
   };
   const header = <><PageHeader title={t("Expenses")} /><SectionTabs value={section} onChange={setSection} options={SECTIONS.map(item => ({ value: item, label: t(LABEL[item]) }))} />{section !== "reports" && <View style={s.monthRow}><IconButton icon="chevron-back" label={t("Previous month")} onPress={() => setMonth(value => shiftMonth(value, -1))} /><AppText variant="title" style={s.monthTitle}>{monthTitle}</AppText><IconButton icon="chevron-forward" label={t("Next month")} onPress={() => setMonth(value => shiftMonth(value, 1))} /></View>}</>;
   const editor = editing !== null ? <TransactionEditor transaction={editing === "new" ? null : editing} currency={currency} onClose={() => setEditing(null)} /> : null;
-  if (section === "transactions") return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><TransactionList month={month} currency={currency} onEdit={setEditing} header={header} /><FloatingAddButton action={{ label: t("New transaction"), disabled: finance.locked, onPress: () => setEditing("new") }} />{editor}</SafeAreaView>;
+  if (section === "transactions") return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><TransactionList month={month} currency={currency} onEdit={setEditing} onAdd={() => setEditing("new")} header={header} />{editor}</SafeAreaView>;
   return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
     {header}
     {section === "overview" && <><FinanceOverview state={finance.state} month={month} currency={currency} /><QuickExpense value={quick} setValue={setQuick} proposal={proposal} setProposal={setProposal} error={quickError} clearError={() => setQuickError("")} parse={parseQuick} save={saveProposal} currency={currency} today={today} /></>}
@@ -66,9 +65,9 @@ export function ExpensesContent() {
 
 function QuickExpense({ value, setValue, proposal, setProposal, error, clearError, parse, save, currency, today }: { value: string; setValue: (v: string) => void; proposal: Extract<ExpenseParseResult, { kind: "draft" }> | null; setProposal: (v: Extract<ExpenseParseResult, { kind: "draft" }> | null) => void; error: string; clearError: () => void; parse: () => void; save: () => Promise<void>; currency: Currency; today: string }) {
   const { t, locale } = useLanguage(); const theme = useTheme(); const s = useThemedStyles(styles);
-  return <Surface style={s.card}><AppText variant="subtitle">{t("Add an expense")}</AppText><TextInput value={value} onChangeText={text => { setValue(text); setProposal(null); clearError(); }} onSubmitEditing={parse} placeholder={t("Lunch 45k, taxi 120k #transport")} placeholderTextColor={theme.colors.placeholder} style={s.input} returnKeyType="done" />
+  return <Surface style={s.card}><View style={s.quickRow}><TextInput value={value} onChangeText={text => { setValue(text); setProposal(null); clearError(); }} onSubmitEditing={parse} placeholder={t("Lunch 45k, taxi 120k")} placeholderTextColor={theme.colors.placeholder} accessibilityLabel={t("Add an expense")} style={[s.input, s.quickInput]} returnKeyType="done" />{!proposal && value.trim() !== "" && <Button label={t("Record")} onPress={parse} />}</View>
     {proposal && <View style={s.card}><AppText weight="bold">{formatMoney(proposal.amount, currency, locale)} · {t(CATEGORY_LABELS[proposal.category] ?? "Other")}</AppText><AppText variant="caption" tone="muted">{dateLabel(proposal.date, locale, today)}{proposal.note ? ` · ${proposal.note}` : ""}</AppText><View style={s.actions}><Button label={t("Record")} onPress={() => void save()} /><Button label={t("Cancel")} variant="ghost" onPress={() => setProposal(null)} /></View></View>}
-    {error ? <AppText tone="danger">{error}</AppText> : null}{!proposal && <Button label={t("Record")} onPress={parse} disabled={!value.trim()} />}
+    {error ? <AppText tone="danger">{error}</AppText> : null}
   </Surface>;
 }
-const styles = (t: Theme) => StyleSheet.create({ root: { flex: 1, backgroundColor: t.colors.background }, content: { padding: t.gutter, paddingBottom: t.space.xxxl, gap: t.space.md }, monthRow: { flexDirection: "row", alignItems: "center", gap: t.space.sm, marginTop: t.space.sm }, monthTitle: { flex: 1, textAlign: "center" }, card: { gap: t.space.md }, input: { ...t.type.body, minHeight: 50, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md }, actions: { flexDirection: "row", gap: t.space.sm } });
+const styles = (t: Theme) => StyleSheet.create({ root: { flex: 1, backgroundColor: t.colors.background }, content: { padding: t.gutter, paddingBottom: t.space.xxxl, gap: t.space.md }, monthRow: { flexDirection: "row", alignItems: "center", gap: t.space.sm, marginTop: t.space.sm }, monthTitle: { flex: 1, textAlign: "center" }, card: { gap: t.space.md }, quickRow: { flexDirection: "row", alignItems: "center", gap: t.space.sm }, quickInput: { flex: 1 }, input: { ...t.type.body, minHeight: 50, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md }, actions: { flexDirection: "row", gap: t.space.sm } });
