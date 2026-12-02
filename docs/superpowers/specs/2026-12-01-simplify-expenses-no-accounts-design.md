@@ -45,6 +45,20 @@ The v2 storage schema remains readable and backward compatible. Existing account
 - No destructive cleanup of historical account/transfer records.
 - No version bump or APK release until implementation and verification are complete.
 
+## Approved compact layout (device review)
+
+The vivo V2352A screenshot at 1260×2800 confirmed the old page pushes content below the fold: section chips wrap to two rows, overview metrics stack vertically, and transaction filters occupy the full first viewport.
+
+- Replace section chips with one equal-width four-segment control: Overview, Transactions, Budgets, Reports. Labels stay on one line; selected state remains accessible.
+- Show the month switcher on Overview, Transactions and Budgets only. Reports uses its own period presets.
+- Render Overview income, expense and net as three compact columns in one card, followed immediately by Quick Expense.
+- Transactions header is one compact row: persistent search input, Filter button with active-filter count, and Export menu/button.
+- Move type, date range, category and sort controls into a modal filter sheet. Show a one-line summary of active filters above the first transaction.
+- Remove inline filter chips, inline Export scope, inline Export button and inline New transaction button from the list header.
+- Add a floating `+` button above the tab bar for a new transaction, using the existing themed FAB dimensions and bottom-inset calculation.
+- The first transaction/day heading must be visible in the first viewport on a normal phone when the list is non-empty.
+- Leo remains an overlay; the compact layout must leave transaction rows visible even when Leo shows a bubble.
+
 ## Acceptance criteria
 
 - A user can add, edit, delete, search, filter, report, export, and ask Leo about expense/income data without seeing any account or transfer control or wording.

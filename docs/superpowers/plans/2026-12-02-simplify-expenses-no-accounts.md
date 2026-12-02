@@ -121,6 +121,38 @@
 - [x] **Step 4: Run** focused tests plus AI prompt/tool privacy tests; expect PASS.
 - [x] **Step 5: Commit** `feat: export and answer expense data without accounts`.
 
+### Task 6: Compact Expenses layout verified on device
+
+**Approved layout update (2026-12-02):** Based on the connected vivo V2352A screenshot at 1260×2800, the four section selectors use one equal-width row; the month switcher is omitted on Reports; Overview metrics are three columns; Transactions uses a search/filter/export toolbar, a modal filter sheet, compact applied-filter summary, and a floating add button. Keep the first transaction visible above the fold where content permits.
+
+**Implementation progress (2026-12-02):** Added `activeFilterCount` / `filterSummary`, equal-width `SectionTabs`, transactional `TransactionFilterSheet`, compact row search/filter/export, and a three-column overview. The Plan 3 source guard covers the compact structure. Device verification remains to be run.
+
+**Files:**
+- Create: `packages/mobile/lib/finance-filter-summary.ts`
+- Create: `packages/mobile/lib/finance-filter-summary.test.ts`
+- Create: `packages/mobile/components/expenses/SectionTabs.tsx`
+- Create: `packages/mobile/components/expenses/TransactionFilterSheet.tsx`
+- Modify: `packages/mobile/components/expenses/ExpensesContent.tsx`
+- Modify: `packages/mobile/components/expenses/FinanceOverview.tsx`
+- Modify: `packages/mobile/components/expenses/TransactionFilters.tsx`
+- Modify: `packages/mobile/components/expenses/TransactionList.tsx`
+- Modify: `packages/mobile/components/expenses/FinanceExportButton.tsx`
+- Modify: `packages/mobile/lib/i18n/expenses.ts`
+- Modify: `packages/mobile/lib/finance-no-accounts-ui.test.ts`
+
+**Interfaces:**
+- Produces: `activeFilterCount(query: FinanceTransactionQuery, month: string): number` — counts text, type, category, custom date range different from the selected month, and non-default sort.
+- Produces: `filterSummary(query: FinanceTransactionQuery, month: string): Array<{ kind: "text" | "type" | "category" | "dates" | "sort"; value: string }>`.
+- `SectionTabs` props: `{ value: Section; onChange(section: Section): void; labels: Record<Section, string> }` rendering four equal-width segments.
+
+- [ ] **Step 1: Write failing summary tests** for default month query (`0`), text/type/category (`3`), custom range, non-default sort, and exact summary item order.
+- [ ] **Step 2: Add a failing UI structure guard** proving transaction list header has no inline category chip list, no inline Export button, no inline New transaction button, uses one section-tab component, and contains a floating add button.
+- [ ] **Step 3: Run** `cd packages/mobile && bun test lib/finance-filter-summary.test.ts lib/finance-no-accounts-ui.test.ts`; expect RED.
+- [ ] **Step 4: Implement** the pure summary helper, one-row `SectionTabs`, filter sheet, compact transaction header, three-column overview and floating add action. Hide month switcher on Reports.
+- [ ] **Step 5: Run** focused tests, full tests, both typechecks, targeted lint and `git diff --check`; expect PASS.
+- [ ] **Step 6: Build/install** a local debug or release build on the connected device, capture 1260×2800 screenshots for Overview, Transactions, filter sheet, Budgets and Reports, and verify the compact layout against the approved criteria.
+- [ ] **Step 7: Commit** `feat: compact expenses layout`.
+
 ### Task 5: Compatibility, documentation and final verification
 
 **Files:**

@@ -18,9 +18,10 @@ import { TransactionEditor } from "./TransactionEditor";
 import { TransactionList } from "./TransactionList";
 import { ReportsSection } from "./ReportsSection";
 import { PageHeader } from "../menu/PageHeader";
+import { FloatingAddButton } from "../menu/floating-action";
 import { AppText } from "../ui/AppText";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
+import { SectionTabs } from "./SectionTabs";
 import { IconButton } from "../ui/IconButton";
 import { Surface } from "../ui/Surface";
 
@@ -51,9 +52,9 @@ export function ExpensesContent() {
     const result = await finance.addTransaction(expenseToTransaction(expense, null), { allowUnassigned: true });
     if (result.ok) { setProposal(null); setQuick(""); setMonth(proposal.date); setSection("transactions"); } else setQuickError(t("Could not save the expense. Please try again."));
   };
-  const header = <><PageHeader title={t("Expenses")} /><View style={s.chips}>{SECTIONS.map(item => <Chip key={item} label={t(LABEL[item])} selected={section === item} onPress={() => setSection(item)} />)}</View><View style={s.monthRow}><IconButton icon="chevron-back" label={t("Previous month")} onPress={() => setMonth(value => shiftMonth(value, -1))} /><AppText variant="title" style={s.monthTitle}>{monthTitle}</AppText><IconButton icon="chevron-forward" label={t("Next month")} onPress={() => setMonth(value => shiftMonth(value, 1))} /></View></>;
+  const header = <><PageHeader title={t("Expenses")} /><SectionTabs value={section} onChange={setSection} options={SECTIONS.map(item => ({ value: item, label: t(LABEL[item]) }))} />{section !== "reports" && <View style={s.monthRow}><IconButton icon="chevron-back" label={t("Previous month")} onPress={() => setMonth(value => shiftMonth(value, -1))} /><AppText variant="title" style={s.monthTitle}>{monthTitle}</AppText><IconButton icon="chevron-forward" label={t("Next month")} onPress={() => setMonth(value => shiftMonth(value, 1))} /></View>}</>;
   const editor = editing !== null ? <TransactionEditor transaction={editing === "new" ? null : editing} currency={currency} onClose={() => setEditing(null)} /> : null;
-  if (section === "transactions") return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><TransactionList month={month} currency={currency} onEdit={setEditing} onAdd={() => setEditing("new")} header={header} />{editor}</SafeAreaView>;
+  if (section === "transactions") return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><TransactionList month={month} currency={currency} onEdit={setEditing} header={header} /><FloatingAddButton action={{ label: t("New transaction"), disabled: finance.locked, onPress: () => setEditing("new") }} />{editor}</SafeAreaView>;
   return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
     {header}
     {section === "overview" && <><FinanceOverview state={finance.state} month={month} currency={currency} /><QuickExpense value={quick} setValue={setQuick} proposal={proposal} setProposal={setProposal} error={quickError} clearError={() => setQuickError("")} parse={parseQuick} save={saveProposal} currency={currency} today={today} /></>}
@@ -70,4 +71,4 @@ function QuickExpense({ value, setValue, proposal, setProposal, error, clearErro
     {error ? <AppText tone="danger">{error}</AppText> : null}{!proposal && <Button label={t("Record")} onPress={parse} disabled={!value.trim()} />}
   </Surface>;
 }
-const styles = (t: Theme) => StyleSheet.create({ root: { flex: 1, backgroundColor: t.colors.background }, content: { padding: t.gutter, paddingBottom: t.space.xxxl, gap: t.space.lg }, chips: { flexDirection: "row", flexWrap: "wrap", gap: t.space.sm }, monthRow: { flexDirection: "row", alignItems: "center", gap: t.space.sm }, monthTitle: { flex: 1, textAlign: "center" }, card: { gap: t.space.md }, input: { ...t.type.body, minHeight: 50, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md }, actions: { flexDirection: "row", gap: t.space.sm } });
+const styles = (t: Theme) => StyleSheet.create({ root: { flex: 1, backgroundColor: t.colors.background }, content: { padding: t.gutter, paddingBottom: t.space.xxxl, gap: t.space.md }, monthRow: { flexDirection: "row", alignItems: "center", gap: t.space.sm, marginTop: t.space.sm }, monthTitle: { flex: 1, textAlign: "center" }, card: { gap: t.space.md }, input: { ...t.type.body, minHeight: 50, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md }, actions: { flexDirection: "row", gap: t.space.sm } });

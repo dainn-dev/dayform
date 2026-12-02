@@ -27,7 +27,7 @@ export function FinanceOverview({ state, month, currency }: Props) {
 
 function Stat({ label, value, prefix = "" }: { label: string; value: string; prefix?: string }) {
   const s = useThemedStyles(styles);
-  return <View style={s.stat}><AppText variant="caption" tone="muted">{label}</AppText><AppText variant="title">{prefix}{value}</AppText></View>;
+  return <View style={s.stat}><AppText variant="caption" tone="muted" numberOfLines={2}>{label}</AppText><AppText variant="subtitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{prefix}{value}</AppText></View>;
 }
 
-const styles = (t: Theme) => StyleSheet.create({ stack: { gap: t.space.lg }, card: { gap: t.space.md }, stat: { gap: t.space.xs } });
+const styles = (t: Theme) => StyleSheet.create({ stack: { gap: t.space.lg }, card: { flexDirection: "row", gap: t.space.md }, stat: { flex: 1, gap: t.space.xs } });

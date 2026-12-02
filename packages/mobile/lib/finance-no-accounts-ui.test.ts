@@ -22,6 +22,19 @@ describe("Expenses UI has no account or transfer concept", () => {
     });
   }
 
+  test("the compact layout puts filters in a sheet, uses one section control and floats the add action", () => {
+    const list = read("components/expenses/TransactionList.tsx");
+    const content = read("components/expenses/ExpensesContent.tsx");
+    expect(content).toContain("SectionTabs");
+    expect(content).not.toContain("SECTIONS.map(item => <Chip");
+    expect(list).toContain("TransactionFilterSheet");
+    expect(content).toContain("FloatingAddButton");
+    expect(list).not.toContain("CategoryFilter");
+    expect(list).not.toContain("<Button label={t(\"New transaction\")}");
+    expect(list).toContain("<FinanceExportButton");
+    expect(read("components/expenses/FinanceOverview.tsx")).toContain("flexDirection: \"row\"");
+  });
+
   test("the Accounts component file is gone", () => {
     expect(() => read("components/expenses/AccountsSection.tsx")).toThrow();
   });
