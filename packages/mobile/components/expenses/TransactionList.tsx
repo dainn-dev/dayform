@@ -15,7 +15,7 @@ import { Button } from "../ui/Button";
 import { Surface } from "../ui/Surface";
 
 type Props = { month: string; currency: Currency; onEdit: (row: FinanceTransaction) => void; onAdd: () => void; header: React.ReactNode };
-const initialQuery = (month: string): FinanceTransactionQuery => ({ text: "", from: `${month.slice(0, 7)}-01`, to: `${month.slice(0, 7)}-31`, type: null, accountId: null, categoryId: null, sort: "date-newest" });
+const initialQuery = (month: string): FinanceTransactionQuery => ({ text: "", from: `${month.slice(0, 7)}-01`, to: `${month.slice(0, 7)}-31`, type: null, categoryId: null, sort: "date-newest" });
 
 export function TransactionList({ month, currency, onEdit, onAdd, header }: Props) {
   const finance = useFinance(); const { t, locale } = useLanguage(); const s = useThemedStyles(styles);
@@ -23,9 +23,9 @@ export function TransactionList({ month, currency, onEdit, onAdd, header }: Prop
   const effective = query.from?.slice(0, 7) === month.slice(0, 7) ? query : initialQuery(month);
   const rows = useMemo(() => queryTransactions(finance.transactions, effective), [finance.transactions, effective]);
   const renderItem = ({ item, index }: { item: FinanceTransaction; index: number }) => {
-    const display = transactionDisplay(finance.state, item); const label = item.note || item.merchant || t(item.type === "income" ? "Income" : item.type === "transfer" ? "Transfer" : "Expense"); const signed = display.sign < 0 ? "−" : display.sign > 0 ? "+" : "";
+    const display = transactionDisplay(item); const label = item.note || item.merchant || t(item.type === "income" ? "Income" : "Expense"); const signed = display.sign < 0 ? "−" : display.sign > 0 ? "+" : "";
     const dayHeader = index === 0 || rows[index - 1].date !== item.date;
-    return <View style={s.item}>{dayHeader && <AppText variant="subtitle">{dateLabel(item.date, locale, "")}</AppText>}<Surface style={s.card}><Pressable onPress={() => onEdit(item)} accessibilityRole="button" style={s.row}><View style={s.title}><AppText weight="bold" numberOfLines={1}>{label}</AppText><AppText variant="caption" tone="muted">{display.account ? display.account : t("Unassigned account")}</AppText></View><AppText>{signed}{formatMoney(item.amount, currency, locale)}</AppText></Pressable></Surface></View>;
+    return <View style={s.item}>{dayHeader && <AppText variant="subtitle">{dateLabel(item.date, locale, "")}</AppText>}<Surface style={s.card}><Pressable onPress={() => onEdit(item)} accessibilityRole="button" style={s.row}><View style={s.title}><AppText weight="bold" numberOfLines={1}>{label}</AppText><AppText variant="caption" tone="muted">{item.date}</AppText></View><AppText>{signed}{formatMoney(item.amount, currency, locale)}</AppText></Pressable></Surface></View>;
   };
   return <FlatList data={rows} keyExtractor={item => item.id} renderItem={renderItem} contentContainerStyle={s.content}
     ListHeaderComponent={<View style={s.header}>{header}<TransactionFilters value={effective} onChange={setQuery} /><CategoryFilter value={effective.categoryId} onChange={categoryId => setQuery({ ...effective, categoryId })} /><FinanceExportButton rows={rows} currency={currency} scope={`${effective.from ?? "…"} — ${effective.to ?? "…"}`} /><Button label={t("New transaction")} icon="add" onPress={onAdd} block /></View>}

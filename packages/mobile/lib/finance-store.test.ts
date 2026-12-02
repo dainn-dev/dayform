@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addTransaction } from "./finance-ledger";
+import { addTransaction, updateTransaction } from "./finance-ledger";
 import { EMPTY_FINANCE_STATE, type FinanceStateV2, type FinanceTransaction } from "./finance-model";
 import { FINANCE_CORRUPT_PREFIX, FINANCE_KEY, createFinanceStore } from "./finance-store";
 import { EXPENSES_KEY } from "./expenses-store";
@@ -54,6 +54,20 @@ describe("finance store v2 migration", () => {
     expect(await store.apply(state => addTransaction(state, next, { allowUnassigned: true }))).toEqual({ ok: true, id: "e_cccccccc" });
     expect(JSON.parse(storage.data.get(FINANCE_KEY) as string)).toMatchObject({ version: 2, transactions: [{ id: "e_aaaaaaaa" }, { id: "e_cccccccc" }] });
     expect(storage.data.get(EXPENSES_KEY)).toBe(legacyText);
+  });
+
+  test("editing a visible expense preserves hidden accounts, its account reference and stored transfers", async () => {
+    const account = { id: "a_aaaaaaaa", name: "Wallet", type: "wallet" as const, openingBalance: 0, archived: false, createdAt: STAMP, updatedAt: STAMP };
+    const transfer: FinanceTransaction = { id: "t_aaaaaaaa", type: "transfer", amount: 5000, date: "2026-12-01", categoryId: null, accountId: null, sourceAccountId: "a_aaaaaaaa", destinationAccountId: "a_bbbbbbbb", note: "Move", merchant: "", createdAt: STAMP, updatedAt: STAMP };
+    const initial: FinanceStateV2 = { ...v2, accounts: [account, { ...account, id: "a_bbbbbbbb", name: "Bank" }], transactions: [{ ...v2.transactions[0], accountId: "a_aaaaaaaa" }, transfer] };
+    const storage = memory({ [FINANCE_KEY]: JSON.stringify(initial) });
+    const store = createFinanceStore(storage);
+    await store.load();
+    expect(await store.apply(state => updateTransaction(state, "e_bbbbbbbb", { note: "Changed" }, "2026-12-02T03:00:00.000Z"))).toEqual({ ok: true, id: "e_bbbbbbbb" });
+    const saved = JSON.parse(storage.data.get(FINANCE_KEY) as string) as FinanceStateV2;
+    expect(saved.accounts).toEqual(initial.accounts);
+    expect(saved.transactions.find(row => row.id === "t_aaaaaaaa")).toEqual(transfer);
+    expect(saved.transactions.find(row => row.id === "e_bbbbbbbb")).toMatchObject({ note: "Changed", accountId: "a_aaaaaaaa" });
   });
 
   test("a failed v2 read locks writes and never falls back to v1", async () => {

@@ -14,7 +14,7 @@ export function FinanceExportButton({ rows, currency, scope }: Props) {
   const run = async () => {
     if (rows.length === 0) return setMessage(t("There are no transactions to export."));
     setBusy(true); setMessage("");
-    const csv = financeTransactionsToCsv(finance.state, rows, { currency, expense: t("Expense"), income: t("Income"), transfer: t("Transfer"), unknown: t("Unknown"), unassigned: t("Unassigned account"), archived: t("Archived") });
+    const csv = financeTransactionsToCsv(finance.state, rows, { currency, expense: t("Expense"), income: t("Income"), unknown: t("Unknown"), archived: t("Archived") });
     const result = await exportFinanceCsv(csv); setBusy(false); setMessage(result.ok ? t("CSV exported") : t(errorKey(result)));
   };
   return <><AppText variant="caption" tone="muted">{t("Export scope")}: {scope} · {rows.length}</AppText><Button label={t("Export CSV")} onPress={() => void run()} disabled={busy} />{message ? <AppText variant="caption" tone={message === t("CSV exported") ? "muted" : "danger"}>{message}</AppText> : null}</>;

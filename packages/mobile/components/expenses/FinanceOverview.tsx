@@ -22,11 +22,6 @@ export function FinanceOverview({ state, month, currency }: Props) {
       <Stat label={t("Spent this month")} value={view.expense === null ? t("Balance unavailable") : formatMoney(view.expense, currency, locale)} />
       <Stat label={t("Net cash flow")} value={view.net === null ? t("Balance unavailable") : formatMoney(Math.abs(view.net), currency, locale)} prefix={view.net !== null && view.net < 0 ? "−" : "+"} />
     </Surface>
-    <Surface style={s.card}>
-      <AppText variant="title">{t("Accounts")}</AppText>
-      <AppText tone="muted">{state.accounts.length === 0 ? t("Add an account before recording income or transfers.") : `${state.accounts.filter(account => !account.archived).length} ${t("active accounts")}`}</AppText>
-      {state.transactions.some(row => row.type !== "transfer" && row.accountId === null) && <AppText tone="muted">{t("Some older transactions are not assigned to an account. Edit them to include them in account balances.")}</AppText>}
-    </Surface>
   </View>;
 }
 

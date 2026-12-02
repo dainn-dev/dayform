@@ -12,7 +12,6 @@ import { useLanguage } from "../../lib/language";
 import { formatMoney, type Currency } from "../../lib/money";
 import { dateKey } from "../../lib/planner";
 import { useSettings } from "../../lib/settings-context";
-import { AccountsSection } from "./AccountsSection";
 import { BudgetsSection } from "./BudgetsSection";
 import { FinanceOverview } from "./FinanceOverview";
 import { TransactionEditor } from "./TransactionEditor";
@@ -25,9 +24,9 @@ import { Chip } from "../ui/Chip";
 import { IconButton } from "../ui/IconButton";
 import { Surface } from "../ui/Surface";
 
-type Section = "overview" | "transactions" | "accounts" | "budgets" | "reports";
-const SECTIONS: Section[] = ["overview", "transactions", "accounts", "budgets", "reports"];
-const LABEL: Record<Section, string> = { overview: "Overview", transactions: "Transactions", accounts: "Accounts", budgets: "Budgets", reports: "Reports" };
+type Section = "overview" | "transactions" | "budgets" | "reports";
+const SECTIONS: Section[] = ["overview", "transactions", "budgets", "reports"];
+const LABEL: Record<Section, string> = { overview: "Overview", transactions: "Transactions", budgets: "Budgets", reports: "Reports" };
 const CATEGORY_LABELS: Record<string, string> = { food: "Food", transport: "Transport", home: "Home", shopping: "Shopping", health: "Health", fun: "Fun", other: "Other" };
 
 export function ExpensesContent() {
@@ -47,9 +46,9 @@ export function ExpensesContent() {
   };
   const saveProposal = async () => {
     if (!proposal) return;
-    const stamp = new Date().toISOString(); const active = finance.accounts.filter(account => !account.archived); const accountId = active.length === 1 ? active[0].id : null;
+    const stamp = new Date().toISOString();
     const expense = { id: generateExpenseId(), amount: proposal.amount, date: proposal.date, category: proposal.category, note: proposal.note, createdAt: stamp };
-    const result = await finance.addTransaction(expenseToTransaction(expense, accountId), { allowUnassigned: accountId === null });
+    const result = await finance.addTransaction(expenseToTransaction(expense, null), { allowUnassigned: true });
     if (result.ok) { setProposal(null); setQuick(""); setMonth(proposal.date); setSection("transactions"); } else setQuickError(t("Could not save the expense. Please try again."));
   };
   const header = <><PageHeader title={t("Expenses")} /><View style={s.chips}>{SECTIONS.map(item => <Chip key={item} label={t(LABEL[item])} selected={section === item} onPress={() => setSection(item)} />)}</View><View style={s.monthRow}><IconButton icon="chevron-back" label={t("Previous month")} onPress={() => setMonth(value => shiftMonth(value, -1))} /><AppText variant="title" style={s.monthTitle}>{monthTitle}</AppText><IconButton icon="chevron-forward" label={t("Next month")} onPress={() => setMonth(value => shiftMonth(value, 1))} /></View></>;
@@ -58,7 +57,6 @@ export function ExpensesContent() {
   return <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
     {header}
     {section === "overview" && <><FinanceOverview state={finance.state} month={month} currency={currency} /><QuickExpense value={quick} setValue={setQuick} proposal={proposal} setProposal={setProposal} error={quickError} clearError={() => setQuickError("")} parse={parseQuick} save={saveProposal} currency={currency} today={today} /></>}
-    {section === "accounts" && <AccountsSection currency={currency} />}
     {section === "budgets" && <BudgetsSection month={month} currency={currency} />}
     {section === "reports" && <ReportsSection currency={currency} />}
     {finance.locked && <AppText tone="danger">{t("Expenses could not be loaded, so they cannot be changed now. Try reopening the app.")}</AppText>}

@@ -167,6 +167,16 @@ describe("finance in a backup", () => {
     expect(parsed).toEqual({ ok: true, tasks: [task("a")], rejected: 0, finance });
   });
 
+  test("round trips hidden accounts, account references and transfers unchanged", () => {
+    const stamp = "2026-03-02T12:00:00.000Z";
+    const hidden: FinanceStateV2 = {
+      ...finance,
+      accounts: [...finance.accounts, { ...finance.accounts[0], id: "a_bankaaaa", name: "Bank" }],
+      transactions: [...finance.transactions, { id: "t_abcdefgh", type: "transfer", amount: 5000, date: "2026-03-03", categoryId: null, accountId: null, sourceAccountId: finance.accounts[0].id, destinationAccountId: "a_bankaaaa", note: "Move", merchant: "", createdAt: stamp, updatedAt: stamp }],
+    };
+    expect(parseBackup(serializeBackup([], NOW, { finance: hidden }))).toEqual({ ok: true, tasks: [], rejected: 0, finance: hidden });
+  });
+
   test("writes no finance key for an empty ledger, and an old file has none", () => {
     expect(JSON.parse(serializeBackup([task("a")], NOW, { finance: EMPTY_FINANCE_STATE }))).not.toHaveProperty("finance");
     expect(parseBackup(serializeBackup([task("a")], NOW))).toEqual({ ok: true, tasks: [task("a")], rejected: 0 });
