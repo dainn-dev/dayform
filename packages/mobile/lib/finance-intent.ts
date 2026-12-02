@@ -7,14 +7,19 @@ import { normalizeText } from "./search";
 export type FinanceAnswer = { kind: "answer"; key: string; vars: Record<string, string> } | { kind: "unsupported" };
 export const FINANCE_ANSWER_KEYS = [
   "Finance no budget set: {category}.", "Finance budget over: {category}, {amount}.", "Finance budget remaining: {category}, {amount}.",
-  "Finance account balance: {account}, {amount}.", "Finance category spending for period: {category}, {amount}.",
+  "Finance category spending for period: {category}, {amount}.",
   "Finance income for period: {amount}.", "Finance net cash flow for period: {amount}.", "Finance expense for period: {amount}.",
 ] as const;
 
 const ASKING = /\b(?:bao nhieu|how much|how many|con bao nhieu|remaining|left|co du khong|du khong|the nao|nhu the nao|how am i|how is|am i|can i afford|afford|enough money|enough to|do i have enough|can i pay)\b/u;
-const MONEY_WORDS = /\b(?:tien|tai chinh|thu nhap|income|dong tien|cash flow|ngan sach|budget|so du|balance|expense|spending|spend|chi|tieu|finance|finances|money|afford|rent|pay|enough)\b/u;
+const MONEY_WORDS = /\b(?:tien|tai chinh|thu nhap|income|dong tien|cash flow|ngan sach|budget|so du|balance|tai khoan|account|expense|spending|spend|chi|tieu|finance|finances|money|afford|rent|pay|enough)\b/u;
 /** A sentence with a money amount and a spend verb records an expense; it is not a question about the ledger. */
 const AMOUNT = /\d\s*(?:k|nghin|ngan|trieu|tr|ty|vnd|dong|usd|eur)?\b|[$€₫]/u;
+function mentionsStoredAccount(folded: string, state: FinanceStateV2): boolean {
+  const padded = ` ${folded} `;
+  return state.accounts.some(account => padded.includes(` ${normalizeText(account.name)} `));
+}
+
 const BUILTIN_CATEGORIES: ReadonlyArray<readonly [string, string, string]> = [
   ["food", "an uong", "Expense category: Food"], ["transport", "di lai", "Expense category: Transport"], ["home", "nha", "Expense category: Home"],
   ["shopping", "mua sam", "Expense category: Shopping"], ["health", "suc khoe", "Expense category: Health"], ["fun", "giai tri", "Expense category: Fun"],
@@ -27,13 +32,12 @@ function mentionedCategory(folded: string, state: FinanceStateV2): { id: string;
   const builtin = BUILTIN_CATEGORIES.find(([, phrase]) => padded.includes(` ${phrase} `));
   return builtin === undefined ? null : { id: builtin[0], label: builtin[2] };
 }
-function mentionedAccount(folded: string, state: FinanceStateV2) { const padded = ` ${folded} `; return state.accounts.find(account => padded.includes(` ${normalizeText(account.name)} `)); }
 
 /** True for a money, account or budget question; a sentence that records a spend ("ăn trưa 45k") is not a question. */
 export function isFinanceQuestion(text: string, state: FinanceStateV2): boolean {
   const folded = normalizeText(text);
   if (AMOUNT.test(folded) && !ASKING.test(folded)) return false;
-  const about = MONEY_WORDS.test(folded) || mentionedCategory(folded, state) !== null || mentionedAccount(folded, state) !== undefined;
+  const about = MONEY_WORDS.test(folded) || mentionedCategory(folded, state) !== null || mentionsStoredAccount(folded, state);
   return about && ASKING.test(folded);
 }
 
@@ -70,11 +74,8 @@ export function answerFinanceQuestion(text: string, state: FinanceStateV2, now: 
       ? answer("Finance budget over: {category}, {amount}.", { category: category.label, amount: money(status.remaining) })
       : answer("Finance budget remaining: {category}, {amount}.", { category: category.label, amount: money(status.remaining) });
   }
-  const account = mentionedAccount(folded, state);
-  if (account !== undefined && /\b(?:so du|balance|tai khoan|account)\b/u.test(folded)) {
-    const balance = financeReport(state, { from: today, to: today }).accounts.find(row => row.accountId === account.id)?.balance ?? null;
-    return answer("Finance account balance: {account}, {amount}.", { account: account.name, amount: money(balance) });
-  }
+  // Accounts are not part of the product any more; a question about a balance is kept local and left unanswered.
+  if (/\b(?:so du|balance|tai khoan|account)\b/u.test(folded) || mentionsStoredAccount(folded, state)) return { kind: "unsupported" };
   const range = periodOf(folded, today);
   if (range === null) return { kind: "unsupported" };
   const report = financeReport(state, range);

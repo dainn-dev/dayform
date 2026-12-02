@@ -17,7 +17,7 @@ describe("financeMonthView", () => {
     ] });
     const view = financeMonthView(state, "2026-12-15");
     expect(view).toMatchObject({ income: 100000, expense: 30000, net: 70000, empty: false });
-    expect(view.transactions.map(item => item.id)).toEqual(["t_aaaaaaaa", "i_aaaaaaaa", "e_aaaaaaaa"]);
+    expect(view.transactions.map(item => item.id)).toEqual(["i_aaaaaaaa", "e_aaaaaaaa"]);
   });
 
   test("returns zeroes and empty state for an empty month", () => {
@@ -26,15 +26,8 @@ describe("financeMonthView", () => {
 });
 
 describe("transactionDisplay", () => {
-  test("marks expense negative, income positive and transfer neutral", () => {
-    expect(transactionDisplay(stateOf(), row())).toMatchObject({ sign: -1, account: "Cash", unassigned: false });
-    expect(transactionDisplay(stateOf(), row({ id: "i_aaaaaaaa", type: "income", categoryId: "salary" }))).toMatchObject({ sign: 1, account: "Cash" });
-    expect(transactionDisplay(stateOf(), row({ id: "t_aaaaaaaa", type: "transfer", categoryId: null, accountId: null, sourceAccountId: "a_aaaaaaaa", destinationAccountId: "a_bbbbbbbb" }))).toMatchObject({ sign: 0, account: "Cash → Bank" });
-  });
-
-  test("labels unassigned rows and archived accounts", () => {
-    expect(transactionDisplay(stateOf(), row({ accountId: null }))).toMatchObject({ account: null, unassigned: true, archived: false });
-    expect(transactionDisplay(stateOf({ accounts: [{ ...cash, archived: true }, bank] }), row())).toMatchObject({ account: "Cash", archived: true });
-    expect(transactionDisplay(stateOf(), row({ accountId: "a_zzzzzzzz" }))).toMatchObject({ account: null, unassigned: true });
+  test("marks expense negative and income positive without showing account details", () => {
+    expect(transactionDisplay(row())).toEqual({ sign: -1 });
+    expect(transactionDisplay(row({ id: "i_aaaaaaaa", type: "income", categoryId: "salary" }))).toEqual({ sign: 1 });
   });
 });

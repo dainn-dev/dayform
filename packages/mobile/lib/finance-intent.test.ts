@@ -18,6 +18,7 @@ describe("isFinanceQuestion", () => {
   test("recognizes money, account and budget questions but not a spend record or schedule question", () => {
     expect(isFinanceQuestion("tháng này thu nhập bao nhiêu?", state)).toBe(true);
     expect(isFinanceQuestion("số dư ví tiền bao nhiêu?", state)).toBe(true);
+    expect(isFinanceQuestion("số dư tài khoản bao nhiêu?", state)).toBe(true);
     expect(isFinanceQuestion("ngân sách ăn uống còn bao nhiêu?", state)).toBe(true);
     expect(isFinanceQuestion("tiền của tôi có đủ không?", state)).toBe(true);
     expect(isFinanceQuestion("tài chính của tôi thế nào?", state)).toBe(true);
@@ -36,9 +37,10 @@ describe("answerFinanceQuestion", () => {
     expect(answerFinanceQuestion("tháng này chi ăn uống bao nhiêu?", state, NOW, "VND")).toEqual({ kind: "answer", key: "Finance category spending for period: {category}, {amount}.", vars: { category: "Expense category: Food", amount: amount(30000) } });
   });
 
-  test("answers budget remaining and account balance locally", () => {
+  test("answers budget remaining locally and no longer answers account balances", () => {
     expect(answerFinanceQuestion("ngân sách ăn uống còn bao nhiêu?", state, NOW, "VND")).toEqual({ kind: "answer", key: "Finance budget remaining: {category}, {amount}.", vars: { category: "Expense category: Food", amount: amount(70000) } });
-    expect(answerFinanceQuestion("số dư Ví tiền bao nhiêu?", state, NOW, "VND")).toEqual({ kind: "answer", key: "Finance account balance: {account}, {amount}.", vars: { account: "Ví tiền", amount: amount(120000) } });
+    expect(answerFinanceQuestion("số dư Ví tiền bao nhiêu?", state, NOW, "VND")).toEqual({ kind: "unsupported" });
+    expect(answerFinanceQuestion("số dư tài khoản bao nhiêu?", state, NOW, "VND")).toEqual({ kind: "unsupported" });
   });
 
   test("keeps unsupported finance questions local", () => {

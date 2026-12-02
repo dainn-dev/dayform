@@ -19,24 +19,24 @@ describe("financeRange", () => {
 });
 
 describe("financeReport", () => {
-  test("totals cash flow excluding transfers and produces category, trend, account and recent aggregates", () => {
+  test("totals cash flow excluding transfers and produces visible category, trend and recent aggregates", () => {
     const state = stateOf({ transactions: [row(), row({ id: "i_aaaaaaaa", type: "income", amount: 100000, categoryId: "salary", date: "2026-12-02" }), row({ id: "t_aaaaaaaa", type: "transfer", amount: 40000, categoryId: null, accountId: null, sourceAccountId: "a_aaaaaaaa", destinationAccountId: "a_bbbbbbbb", date: "2026-12-03" }), row({ id: "e_bbbbbbbb", amount: 20000, categoryId: "transport", accountId: "a_bbbbbbbb" })] });
     const report = financeReport(state, { from: "2026-12-01", to: "2026-12-03" }, { includeRecent: 3 });
-    expect(report).toMatchObject({ income: 100000, expense: 50000, net: 50000, accounts: [{ accountId: "a_aaaaaaaa", balance: 130000 }, { accountId: "a_bbbbbbbb", balance: 70000 }] });
+    expect(report).toMatchObject({ income: 100000, expense: 50000, net: 50000 });
     expect(report.categories).toEqual([{ categoryId: "food", total: 30000 }, { categoryId: "transport", total: 20000 }]);
     expect(report.trend).toEqual([{ date: "2026-12-01", income: 0, expense: 50000 }, { date: "2026-12-02", income: 100000, expense: 0 }]);
-    expect(report.recent.map(item => item.id)).toEqual(["t_aaaaaaaa", "i_aaaaaaaa", "e_bbbbbbbb"]);
+    expect(report.recent.map(item => item.id)).toEqual(["i_aaaaaaaa", "e_bbbbbbbb", "e_aaaaaaaa"]);
   });
 
-  test("respects account/type filters and matches either side of a transfer", () => {
+  test("respects the type filter and never returns stored transfers", () => {
     const state = stateOf({ transactions: [row(), row({ id: "i_aaaaaaaa", type: "income", categoryId: "salary", amount: 20 }), row({ id: "t_aaaaaaaa", type: "transfer", categoryId: null, accountId: null, sourceAccountId: "a_aaaaaaaa", destinationAccountId: "a_bbbbbbbb" }), row({ id: "e_bbbbbbbb", date: "2027-01-01" })] });
-    expect(financeReport(state, { from: "2026-12-01", to: "2026-12-31" }, { accountId: "a_bbbbbbbb" }).transactions.map(item => item.id)).toEqual(["t_aaaaaaaa"]);
+    expect(financeReport(state, { from: "2026-12-01", to: "2026-12-31" }).transactions.map(item => item.id)).toEqual(["i_aaaaaaaa", "e_aaaaaaaa"]);
     expect(financeReport(state, { from: "2026-12-01", to: "2026-12-31" }, { type: "income" }).income).toBe(20);
   });
 
-  test("empty periods are zeroes; unassigned rows count in spending but not balances", () => {
+  test("empty periods are zeroes and rows with or without a stored account both count in spending", () => {
     expect(financeReport(stateOf(), { from: "2026-11-01", to: "2026-11-30" })).toMatchObject({ income: 0, expense: 0, net: 0, categories: [], trend: [], transactions: [], recent: [] });
-    expect(financeReport(stateOf({ transactions: [row({ accountId: null, amount: 40000 })] }), { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ expense: 40000, accounts: [{ accountId: "a_aaaaaaaa", balance: 100000 }, { accountId: "a_bbbbbbbb", balance: 50000 }] });
+    expect(financeReport(stateOf({ transactions: [row({ accountId: null, amount: 40000 })] }), { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ expense: 40000 });
   });
 
   test("safe-integer overflow is unavailable instead of imprecise in totals, categories and trends", () => {

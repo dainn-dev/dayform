@@ -57,9 +57,7 @@ export function useAssistantExpense() {
     if (!yes || current === null) return false;
     const expense = acceptProposal(current, Date.now(), new Date().toISOString());
     if (expense === null) return false;
-    const activeAccounts = finance.accounts.filter(account => !account.archived);
-    const accountId = activeAccounts.length === 1 ? activeAccounts[0].id : null;
-    return (await finance.addTransaction(expenseToTransaction(expense, accountId), { allowUnassigned: accountId === null })).ok;
+    return (await finance.addTransaction(expenseToTransaction(expense, null), { allowUnassigned: true })).ok;
   }, [finance, hold]);
 
   const cancel = useCallback(() => hold(null), [hold]);
