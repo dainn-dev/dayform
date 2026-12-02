@@ -31,6 +31,23 @@ describe("Expenses UX fixes", () => {
     expect(list).not.toContain("{item.date}</AppText>");
   });
 
+  test("the overview aligns three one-line stats, flags a negative net, and shows top categories and recent transactions", () => {
+    const overview = read("components/expenses/FinanceOverview.tsx");
+    expect(overview).toContain("alignItems: \"flex-start\"");
+    expect(overview).toContain("numberOfLines={1}");
+    expect(overview).toContain('t("Net")');
+    expect(overview).toContain("topCategories");
+    expect(overview).toContain("recent");
+    expect(overview).toContain("categoryLabelKey");
+    expect(overview).toContain("signedMoney");
+  });
+
+  test("quick add is one compact row with no disabled button and no English hashtag hint", () => {
+    const content = read("components/expenses/ExpensesContent.tsx");
+    expect(content).not.toContain("#transport");
+    expect(content).not.toContain("disabled={!value.trim()}");
+  });
+
   test("the toolbar has a short search hint and a visible Filters button with an icon", () => {
     const list = read("components/expenses/TransactionList.tsx");
     expect(list).toContain('t("Search transactions")');

@@ -9,6 +9,9 @@ const LABEL_KEYS: Readonly<Record<string, string>> = {
   salary: "Salary", bonus: "Bonus", freelance: "Freelance", business: "Business income", investment: "Investment income", refund: "Refund", "other-income": "Other income",
 };
 
+/** Every dictionary key a built-in category can show, so a test can require a translation for each. */
+export const BUILTIN_CATEGORY_LABEL_KEYS: readonly string[] = Object.values(LABEL_KEYS);
+
 /** A money total with its sign: `formatMoney` only takes non-negative amounts, so a negative one would lose its minus. */
 export function signedMoney(value: number | null, currency: Currency, locale: string): string {
   if (value === null) return "—";

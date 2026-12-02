@@ -10,19 +10,19 @@ import { transactionDisplay } from "../../lib/finance-view";
 import { dateLabel } from "../../lib/expenses-view";
 import { useLanguage } from "../../lib/language";
 import { formatMoney, type Currency } from "../../lib/money";
-import { FinanceExportButton } from "./FinanceExportButton";
+import { IconButton } from "../ui/IconButton";
 import { TransactionFilterSheet } from "./TransactionFilterSheet";
 import { AppText } from "../ui/AppText";
 import { Button } from "../ui/Button";
 import { Surface } from "../ui/Surface";
 
-type Props = { month: string; currency: Currency; onEdit: (row: FinanceTransaction) => void; header: React.ReactNode };
+type Props = { month: string; currency: Currency; onEdit: (row: FinanceTransaction) => void; onAdd: () => void; header: React.ReactNode };
 const monthEnd = (month: string): string => `${month.slice(0, 7)}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
 const initialQuery = (month: string): FinanceTransactionQuery => ({ text: "", from: `${month.slice(0, 7)}-01`, to: monthEnd(month), type: null, categoryId: null, sort: "date-newest" });
 const TYPE_LABEL = { expense: "Expense", income: "Income" } as const;
 const SORT_LABEL = { "date-newest": "Newest", "date-oldest": "Oldest", "amount-high": "Highest amount", "amount-low": "Lowest amount" } as const;
 
-export function TransactionList({ month, currency, onEdit, header }: Props) {
+export function TransactionList({ month, currency, onEdit, onAdd, header }: Props) {
   const finance = useFinance(); const { t, locale } = useLanguage(); const theme = useTheme(); const s = useThemedStyles(styles);
   const [query, setQuery] = useState(() => initialQuery(month)); const [sheet, setSheet] = useState(false);
   const effective = query.from?.slice(0, 7) === month.slice(0, 7) || query.to?.slice(0, 7) === month.slice(0, 7) ? query : initialQuery(month);
@@ -38,9 +38,9 @@ export function TransactionList({ month, currency, onEdit, header }: Props) {
     ListHeaderComponent={<View style={s.header}>{header}
       <View style={s.tools}><TextInput value={effective.text} onChangeText={text => setQuery({ ...effective, text })} placeholder={t("Search transactions")} placeholderTextColor={theme.colors.placeholder} style={s.search} returnKeyType="search" />
         <Button label={count > 0 ? `${t("Filters")} (${count})` : t("Filters")} icon="options-outline" variant={count > 0 ? "primary" : "secondary"} onPress={() => setSheet(true)} />
-        <FinanceExportButton rows={rows} currency={currency} scope={`${effective.from ?? "…"} — ${effective.to ?? "…"}`} /></View>
+        <IconButton icon="add" label={t("New transaction")} tone="primary" onPress={onAdd} disabled={finance.locked} /></View>
       {summary !== "" && <AppText variant="caption" tone="muted" numberOfLines={2}>{summary}</AppText>}</View>}
     ListEmptyComponent={<Surface><AppText tone="muted">{t("No transactions match these filters.")}</AppText></Surface>} />
-    <TransactionFilterSheet visible={sheet} value={effective} onClose={() => setSheet(false)} onApply={setQuery} onClear={() => setQuery(initialQuery(month))} /></>;
+    <TransactionFilterSheet visible={sheet} value={effective} rows={rows} currency={currency} scope={`${effective.from ?? "…"} — ${effective.to ?? "…"}`} onClose={() => setSheet(false)} onApply={setQuery} onClear={() => setQuery(initialQuery(month))} /></>;
 }
-const styles = (t: Theme) => StyleSheet.create({ content: { padding: t.gutter, paddingBottom: 96, gap: t.space.sm }, item: { gap: t.space.sm }, header: { gap: t.space.md, marginBottom: t.space.sm }, card: { padding: t.space.md }, row: { flexDirection: "row", alignItems: "center", gap: t.space.md }, title: { flex: 1, gap: t.space.xs }, tools: { flexDirection: "row", alignItems: "center", gap: t.space.sm }, search: { ...t.type.body, flex: 1, minHeight: 44, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md } });
+const styles = (t: Theme) => StyleSheet.create({ content: { padding: t.gutter, paddingBottom: t.space.xxxl, gap: t.space.sm }, item: { gap: t.space.sm }, header: { gap: t.space.md, marginBottom: t.space.sm }, card: { padding: t.space.md }, row: { flexDirection: "row", alignItems: "center", gap: t.space.md }, title: { flex: 1, gap: t.space.xs }, tools: { flexDirection: "row", alignItems: "center", gap: t.space.sm }, search: { ...t.type.body, flex: 1, minHeight: 44, borderWidth: 1, borderColor: t.colors.inputBorder, color: t.colors.foreground, backgroundColor: t.colors.card, borderRadius: t.radius.md, paddingHorizontal: t.space.md } });

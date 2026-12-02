@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { categoryFilterIds, categoryLabelKey, signedMoney } from "./finance-display";
+import { BUILTIN_CATEGORY_LABEL_KEYS, categoryFilterIds, categoryLabelKey, signedMoney } from "./finance-display";
+import { extraTranslations } from "./i18n";
 import type { FinanceCategory } from "./finance-model";
 
 const custom = (over: Partial<FinanceCategory> = {}): FinanceCategory => ({ id: "x_aaaaaaaa", scope: "expense", name: "Pets", archived: false, custom: true, ...over });
@@ -30,6 +31,13 @@ describe("categoryLabelKey", () => {
 
   test("an unknown id falls back to Other instead of showing a raw id", () => {
     expect(categoryLabelKey("x_gone0000")).toBe("Expense category: Other");
+  });
+});
+
+describe("category label translations", () => {
+  test("every built-in category label key has a Vietnamese translation, so no English label reaches the screen", () => {
+    expect(BUILTIN_CATEGORY_LABEL_KEYS.length).toBe(14);
+    for (const key of BUILTIN_CATEGORY_LABEL_KEYS) expect(extraTranslations[key]).toBeDefined();
   });
 });
 
