@@ -1,0 +1,17 @@
+{
+  "Type": "Live2D Expression",
+  "FadeInTime": 0.22,
+  "FadeOutTime": 0.23,
+  "Parameters": [
+    {
+      "Id": "ParamEyeLOpen",
+      "Value": 0.63,
+      "Blend": "Multiply"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "Value": 0.87,
+      "Blend": "Multiply"
+    }
+  ]
+}

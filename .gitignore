@@ -78,6 +78,11 @@ android
 /packages/mobile/modules/dayform-ssh/android/build/
 /packages/mobile/modules/dayform-ssh/android/.gradle/
 /packages/mobile/modules/dayform-ssh/android/.cxx/
+# Optional Live2D adapter; the licensed SDK is loaded from outside the repo.
+!/packages/mobile/modules/dayform-live2d/android/
+/packages/mobile/modules/dayform-live2d/android/build/
+/packages/mobile/modules/dayform-live2d/android/.gradle/
+/packages/mobile/modules/dayform-live2d/android/.cxx/
 
 # scripts (local-only provisioning); only the root release scripts are tracked
 /scripts/*
@@ -86,6 +91,7 @@ android
 !packages/mobile/scripts/
 packages/mobile/scripts/*
 !packages/mobile/scripts/generate-ios-certs.py
+!packages/mobile/scripts/leo-author-motions.py
 
 # Signing material must never be committed
 *.keystore

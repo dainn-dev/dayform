@@ -1,0 +1,58 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.dayform.live2d'
+version = '1.0.0'
+
+expoModule {
+  canBePublished false
+}
+
+// SDK files stay outside Git. CI and development builds without the opt-in use the WebP renderer.
+def sdkPath = providers.environmentVariable('DAYFORM_LIVE2D_SDK_PATH').getOrNull()?.trim()
+def sdk = sdkPath ? file(sdkPath) : null
+def framework = sdk ? new File(sdk, 'Framework/framework/src/main') : null
+def coreAar = sdk ? new File(sdk, 'Core/android/Live2DCubismCore.aar') : null
+
+def available = sdk != null
+if (available && (!coreAar.isFile() || !new File(framework, 'java/com/live2d/sdk/cubism/framework/CubismFramework.java').isFile() || !new File(framework, 'assets').isDirectory())) {
+  throw new GradleException('DAYFORM_LIVE2D_SDK_PATH must point to the extracted Cubism SDK for Java R5 (Framework and Core required).')
+}
+
+// AGP refuses a library module (this one also produces an AAR) that depends on another local .aar
+// file directly: the result would silently drop that AAR's classes and jniLibs. Unpack Core's AAR
+// once instead and depend on its pieces (a plain jar plus prebuilt .so files) like any other library would.
+def coreDir = available ? new File(project.layout.buildDirectory.get().asFile, 'cubismCore') : null
+if (available) {
+  def classesJar = new File(coreDir, 'classes.jar')
+  if (!classesJar.isFile() || new File(coreDir, '.source').text != coreAar.path) {
+    project.delete(coreDir)
+    coreDir.mkdirs()
+    project.copy {
+      from project.zipTree(coreAar)
+      into coreDir
+    }
+    new File(coreDir, '.source').text = coreAar.path
+  }
+}
+
+android {
+  namespace 'dev.dayform.live2d'
+  sourceSets.main {
+    // Both variants expose the same small Expo view API, but only one factory is compiled.
+    java.srcDir(available ? 'src/cubism/java' : 'src/fallback/java')
+    if (available) {
+      java.srcDir(new File(framework, 'java'))
+      assets.srcDirs('src/cubism/assets', new File(framework, 'assets'))
+      jniLibs.srcDir(new File(coreDir, 'jni'))
+    }
+  }
+}
+
+if (available) {
+  dependencies {
+    implementation files(new File(coreDir, 'classes.jar'))
+  }
+}

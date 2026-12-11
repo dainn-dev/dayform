@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["dev.dayform.live2d.DayformLive2dModule"]
+  }
+}
