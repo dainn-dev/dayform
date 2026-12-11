@@ -1,0 +1,113 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "leo.moc3",
+    "Textures": [
+      "leo.1024/texture_00.png"
+    ],
+    "DisplayInfo": "leo.cdi3.json",
+    "Motions": {
+      "idle": [
+        {
+          "File": "motions/idle.motion3.json",
+          "FadeInTime": 0.25,
+          "FadeOutTime": 0.26
+        }
+      ],
+      "greeting": [
+        {
+          "File": "motions/greeting.motion3.json",
+          "FadeInTime": 0.12,
+          "FadeOutTime": 0.22
+        }
+      ],
+      "listening": [
+        {
+          "File": "motions/listening.motion3.json",
+          "FadeInTime": 0.24,
+          "FadeOutTime": 0.22
+        }
+      ],
+      "thinking": [
+        {
+          "File": "motions/thinking.motion3.json",
+          "FadeInTime": 0.21,
+          "FadeOutTime": 0.22
+        }
+      ],
+      "talking": [
+        {
+          "File": "motions/talking.motion3.json",
+          "FadeInTime": 0.2,
+          "FadeOutTime": 0.24
+        }
+      ],
+      "happy": [
+        {
+          "File": "motions/happy.motion3.json",
+          "FadeInTime": 0.1,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "angry": [
+        {
+          "File": "motions/angry.motion3.json",
+          "FadeInTime": 0.1,
+          "FadeOutTime": 0.22
+        }
+      ],
+      "sleepy": [
+        {
+          "File": "motions/sleepy.motion3.json",
+          "FadeInTime": 0.42,
+          "FadeOutTime": 0.24
+        }
+      ],
+      "dragged": [
+        {
+          "File": "motions/dragged.motion3.json",
+          "FadeInTime": 0.12,
+          "FadeOutTime": 0.22
+        }
+      ]
+    },
+    "Expressions": [
+      {
+        "Name": "happy",
+        "File": "expressions/happy.exp3.json"
+      },
+      {
+        "Name": "angry",
+        "File": "expressions/angry.exp3.json"
+      },
+      {
+        "Name": "sad",
+        "File": "expressions/sad.exp3.json"
+      },
+      {
+        "Name": "sleepy",
+        "File": "expressions/sleepy.exp3.json"
+      },
+      {
+        "Name": "surprised",
+        "File": "expressions/surprised.exp3.json"
+      },
+      {
+        "Name": "thinking",
+        "File": "expressions/thinking.exp3.json"
+      }
+    ]
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": []
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": []
+    }
+  ]
+}

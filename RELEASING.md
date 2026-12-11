@@ -13,6 +13,14 @@ Releases are signed APKs published as **GitHub Releases** of this repo. The app'
 
 Without GitHub Actions: `bash scripts/release-local.sh` does the same from this machine (asks before publishing).
 
+## Android builds with Leo Live2D
+
+The normal CI build does not include the Live2D SDK and uses the WebP assistant. To test the real-time Leo renderer, review the [Live2D SDK terms](https://www.live2d.com/en/sdk/download/java/) and obtain **Cubism SDK for Java 5-r.5** separately. Set `DAYFORM_LIVE2D_SDK_PATH` to the absolute path of the extracted SDK root (the one containing `Core/android/Live2DCubismCore.aar` and `Framework/framework/src/main/`) before running Gradle. Do not commit or upload the SDK to the source repository. Unset that variable to build without it. Only Android builds with the SDK enabled render Leo in Live2D; other looks and platforms keep using WebP.
+
+For a trial APK, build for `arm64-v8a` and use a separate application ID if the phone already has a release-signed copy. Never uninstall the installed app just to resolve a debug-signature mismatch: that deletes its local data. On the trial copy, check Leo in light and dark themes, tap and drag the character, trigger a spoken answer, switch looks, and background and return to the app. A successful build alone does not verify transparent rendering or motion on a device.
+
+Do not promote a trial APK to a public release. Verify that the release is permitted under the [Live2D publication terms](https://www.live2d.com/en/sdk/license/) and sign with the existing Dayform release key. Before tagging, verify that the intended Live2D release artifact actually contains the Core JNI library and the Leo assets, since a standard CI build does not contain them.
+
 ## JavaScript-only changes: over-the-air update (no new APK)
 
 A change that only touches JavaScript, assets or strings can reach installed phones without a new APK:

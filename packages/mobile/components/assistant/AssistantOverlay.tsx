@@ -7,6 +7,8 @@ import { answer, fill, greetingLine, LINES, QUESTION_IDS, QUESTIONS, talkMs, typ
 import { poseAt } from "../../lib/assistant-pose";
 import { liftAbove } from "../../lib/assistant-place";
 import { ALL_FRAMES, frameAt, isFrameLook } from "../../lib/assistant-frames";
+import { eyeLidsAt } from "../../lib/assistant-blink";
+import { LeoLive2d } from "./LeoLive2d";
 import { playRankSound } from "../../lib/rank-sound-expo";
 import { isNewRealm, rankLabel } from "../../lib/rank-label";
 import { word } from "../../lib/ladder-words";
@@ -249,6 +251,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   const dragVx = useRef(0);
   const droppedAt = useRef<number | null>(null);
   const motion = useRef(1);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const screenReader = useRef(false);
   // The line being said: its estimated syllables, and when the engine started saying it (null until it does).
   const speech = useRef<{ spans: Span[]; start: number | null } | null>(null);
@@ -276,7 +279,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
   const anim = useRef({
     dx: new Animated.Value(0), dy: new Animated.Value(0), rotate: new Animated.Value(0),
     scaleX: new Animated.Value(1), scaleY: new Animated.Value(1),
-    frame: new Animated.Value(0),
+    frame: new Animated.Value(0), blink: new Animated.Value(1), mouth: new Animated.Value(-1),
   }).current;
   // Read by the animation loop, which starts once and must not restart when the look changes.
   const lookRef = useRef(look);
@@ -421,8 +424,12 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
 
   // Smaller movements when the system asks to reduce motion.
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(on => { motion.current = on ? REDUCED_MOTION : 1; });
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", on => { motion.current = on ? REDUCED_MOTION : 1; });
+    const update = (on: boolean) => {
+      motion.current = on ? REDUCED_MOTION : 1;
+      setReduceMotion(on);
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(update);
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", update);
     return () => sub.remove();
   }, []);
 
@@ -442,6 +449,11 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
       if (next !== shown) {
         shown = next;
         anim.frame.setValue(next);
+      }
+      if (LeoLive2d && look === "leo") {
+        const lids = eyeLidsAt({ state, t, now });
+        anim.blink.setValue(lids === "open" ? 1 : lids === "half" ? 0.5 : 0);
+        anim.mouth.setValue(talk ?? -1);
       }
       const pose = poseAt({
         state: stateRef.current, t: now - stateStart.current, now, dragVx: dragVx.current,
@@ -864,6 +876,7 @@ function Assistant({ name, voice, voiceId, assistantName, aiEnabled, wakeWord, t
         onPressOut={() => { if (heldOnce.current) { heldOnce.current = false; soniox.finish(); } }} accessibilityRole="button" accessibilityLabel={t("{name}, your assistant").replace("{name}", assistantName)}
         accessibilityHint={`${t("Tap to ask a question. Drag to move.")} ${t("Hold the assistant, or tap the microphone in the chat, to say one thing without calling it.")}`} hitSlop={6}>
         <AssistantFigure look={look} width={WIDTH} height={HEIGHT} frame={anim.frame}
+          state={machine.state} blink={anim.blink} mouth={anim.mouth} reduceMotion={reduceMotion}
           transform={[{ translateX: anim.dx }, { translateY: anim.dy }, { rotate }, { scaleX: anim.scaleX }, { scaleY: anim.scaleY }]} />
       </Pressable>
       {voiceInput.mode !== "off" && <View style={s.micBadge} pointerEvents="none" accessibilityLabel={t("Listening…")}>
